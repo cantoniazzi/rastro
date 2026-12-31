@@ -5,8 +5,10 @@
 
 mod helper;
 mod import;
+mod media;
 mod protocol;
 
 pub use helper::{Error, Helper, RecordStream, ScanOptions};
 pub use import::{IngestReport, Scan, ScanEvent, ingest, scan_iphone};
+pub use media::{DownloadEvent, DownloadRequest, download_originals, render};
 pub use protocol::{ItemRecord, Meta, Record};

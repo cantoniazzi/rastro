@@ -17,6 +17,9 @@ pub enum Error {
         "the catalog uses schema version {found}, newer than this build supports ({supported})"
     )]
     SchemaTooNew { found: i64, supported: i64 },
+
+    #[error("{what} {id} doesn't exist")]
+    NotFound { what: &'static str, id: i64 },
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

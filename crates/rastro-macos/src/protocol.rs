@@ -49,6 +49,11 @@ pub enum Record {
         id: String,
         message: String,
     },
+    Rendered {
+        out: String,
+        width: u32,
+        height: u32,
+    },
     Done {
         items: Option<u64>,
         downloaded: Option<u64>,

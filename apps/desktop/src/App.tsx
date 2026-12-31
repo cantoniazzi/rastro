@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { type Overview, discover, errorMessage, loadOverview } from "./api";
+import {
+  type CarouselCard,
+  type Overview,
+  createCarousel,
+  discover,
+  errorMessage,
+  fileUrl,
+  loadCarousels,
+  loadOverview,
+} from "./api";
+import { CarouselView } from "./CarouselView";
 import {
   type PlaceFilter,
   filterKey,
@@ -19,10 +29,13 @@ import { usePicks } from "./usePicks";
 /** Trips smaller than this are usually a day out, not something to post about. */
 const SHORT_TRIP_PHOTOS = 10;
 
+type View = { kind: "trips" } | { kind: "trip"; id: number } | { kind: "carousel"; id: number };
+
 export function App() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [openTrip, setOpenTrip] = useState<number | null>(null);
+  const [view, setView] = useState<View>({ kind: "trips" });
+  const [carousels, setCarousels] = useState<CarouselCard[]>([]);
   const [place, setPlace] = useState<PlaceFilter | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [showShort, setShowShort] = useState(false);
@@ -34,13 +47,31 @@ export function App() {
     loadOverview().then(setOverview, (failure: unknown) => setError(errorMessage(failure)));
   }, []);
 
+  const refreshCarousels = useCallback(() => {
+    loadCarousels().then(setCarousels, (failure: unknown) => setError(errorMessage(failure)));
+  }, []);
+
   useEffect(refresh, [refresh]);
+  useEffect(refreshCarousels, [refreshCarousels]);
+
+  const makeCarousel = useCallback(
+    async (name: string, assetIds: number[]) => {
+      try {
+        const id = await createCarousel(name, assetIds);
+        refreshCarousels();
+        setView({ kind: "carousel", id });
+      } catch (failure) {
+        setError(errorMessage(failure));
+      }
+    },
+    [refreshCarousels],
+  );
 
   const rediscover = async () => {
     setBusy(true);
     try {
       await discover();
-      setOpenTrip(null);
+      setView({ kind: "trips" });
       refresh();
     } catch (failure) {
       setError(errorMessage(failure));
@@ -57,7 +88,11 @@ export function App() {
     .filter((trip) => showShort || trip.photos >= SHORT_TRIP_PHOTOS)
     .reverse();
   const hiddenShort = trips.filter((trip) => matchesPlace(trip, place) && matchesYear(trip, year) && trip.photos < SHORT_TRIP_PHOTOS).length;
-  const closeTrip = useCallback(() => setOpenTrip(null), []);
+  const showTrips = useCallback(() => setView({ kind: "trips" }), []);
+  const carouselDeleted = useCallback(() => {
+    refreshCarousels();
+    setView({ kind: "trips" });
+  }, [refreshCarousels]);
 
   return (
     <div className="app">
@@ -95,11 +130,18 @@ export function App() {
           <div className="filter-group">
             <h4>Year</h4>
             <div className="chips">
-              <Chip active={year === null} onClick={() => setYear(null)}>
+              <Chip active={year === null && view.kind === "trips"} onClick={() => { setYear(null); setView({ kind: "trips" }); }}>
                 All
               </Chip>
               {years.map((value) => (
-                <Chip key={value} active={year === value} onClick={() => setYear(year === value ? null : value)}>
+                <Chip
+                  key={value}
+                  active={year === value}
+                  onClick={() => {
+                    setYear(year === value ? null : value);
+                    setView({ kind: "trips" });
+                  }}
+                >
                   {value}
                 </Chip>
               ))}
@@ -111,14 +153,17 @@ export function App() {
           <div className="filter-group">
             <h4>Places</h4>
             <div className="chips">
-              <Chip active={place === null} onClick={() => setPlace(null)}>
+              <Chip active={place === null && view.kind === "trips"} onClick={() => { setPlace(null); setView({ kind: "trips" }); }}>
                 Everywhere
               </Chip>
               {places.map((option) => (
                 <Chip
                   key={option.key}
                   active={place !== null && filterKey(place) === option.key}
-                  onClick={() => setPlace(place && filterKey(place) === option.key ? null : option.filter)}
+                  onClick={() => {
+                    setPlace(place && filterKey(place) === option.key ? null : option.filter);
+                    setView({ kind: "trips" });
+                  }}
                 >
                   {option.label}
                 </Chip>
@@ -126,6 +171,29 @@ export function App() {
             </div>
           </div>
         )}
+
+        <div className="filter-group">
+          <h4>Carousels</h4>
+          {carousels.length === 0 ? (
+            <p className="muted small">Pick photos in a trip, then make a carousel from them.</p>
+          ) : (
+            <ul className="carousel-list">
+              {carousels.map((carousel) => (
+                <li key={carousel.id}>
+                  <button
+                    type="button"
+                    className={view.kind === "carousel" && view.id === carousel.id ? "carousel-link active" : "carousel-link"}
+                    onClick={() => setView({ kind: "carousel", id: carousel.id })}
+                  >
+                    {carousel.cover ? <img src={fileUrl(carousel.cover)} alt="" /> : <span className="cover-dot" />}
+                    <span className="carousel-name">{carousel.name}</span>
+                    <span className="muted small">{carousel.items}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
         <div className="sidebar-footer">
           <button type="button" className="link small" disabled={busy} onClick={rediscover}>
@@ -145,8 +213,10 @@ export function App() {
           </div>
         )}
 
-        {openTrip !== null ? (
-          <TripView key={openTrip} id={openTrip} picks={picks} onBack={closeTrip} />
+        {view.kind === "carousel" ? (
+          <CarouselView key={view.id} id={view.id} onChanged={refreshCarousels} onDeleted={carouselDeleted} />
+        ) : view.kind === "trip" ? (
+          <TripView key={view.id} id={view.id} picks={picks} onBack={showTrips} onMakeCarousel={makeCarousel} />
         ) : (
           <>
             <header className="page-header" data-tauri-drag-region>
@@ -198,7 +268,7 @@ export function App() {
               </div>
             )}
 
-            {filtered.length > 0 && <TripGrid trips={filtered} onOpen={setOpenTrip} />}
+            {filtered.length > 0 && <TripGrid trips={filtered} onOpen={(id) => setView({ kind: "trip", id })} />}
 
             {overview && trips.length > 0 && filtered.length === 0 && (
               <div className="empty muted">No trips match these filters.</div>
@@ -211,7 +281,7 @@ export function App() {
         <ImportDialog
           onClose={() => setImporting(false)}
           onImported={() => {
-            setOpenTrip(null);
+            setView({ kind: "trips" });
             refresh();
           }}
         />
