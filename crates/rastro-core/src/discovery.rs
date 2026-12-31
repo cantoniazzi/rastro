@@ -479,6 +479,9 @@ mod tests {
         assert_eq!(trips[0].asset_count, 6);
         assert_eq!(trips[1].countries, vec!["AR"]);
         assert_eq!(trips[1].stops.len(), 2);
+        let europe = catalog.trip_assets(trips[0].id).unwrap();
+        assert_eq!(europe.len(), 6);
+        assert!(europe.iter().all(|asset| asset.stop.is_some()));
 
         // Running again names nothing new and rebuilds the same trips.
         let again = run(&mut catalog, &gazetteer(), Params::default()).unwrap();

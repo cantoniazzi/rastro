@@ -86,18 +86,33 @@ Significant decisions are recorded as Architecture Decision Records in `docs/adr
 
 ## Getting started
 
-There's no app to download yet; the desktop app lands over the next few pull requests. Until
-then, the command-line tool already imports from an iPhone.
+There's no app to download yet, so you run it from source. The desktop app imports from your
+iPhone, finds your trips and lets you pick the photos worth posting. A command-line tool does
+the same from a terminal.
 
 What you'll need:
 
 - macOS 14 or later (Apple silicon or Intel)
 - Xcode Command Line Tools
 - [Rust](https://rustup.rs) (stable)
-- [Node.js](https://nodejs.org) 20 or later (for the desktop app, soon)
+- [Node.js](https://nodejs.org) 20 or later (for the desktop app)
 
 ```sh
 git clone https://github.com/cantoniazzi/rastro && cd rastro
+scripts/fetch-geonames.sh          # once: ~30 MB of place names from GeoNames
+
+cd apps/desktop
+npm install
+npm run tauri dev                  # builds everything, then opens the app
+```
+
+Plug in your iPhone, unlock it and click **Import from iPhone**. When the import finishes,
+your trips show up, and you can filter them by year, continent or country. Open a trip to see
+its photos city by city. Click the circle on a photo to pick it, or open it and press Space.
+
+Prefer the terminal?
+
+```sh
 cargo build --release              # also builds the Swift helper
 
 # Plug in your iPhone, unlock it, then:
@@ -105,13 +120,13 @@ cargo build --release              # also builds the Swift helper
 ./target/release/rastro stats
 
 # Name places offline and find your trips
-scripts/fetch-geonames.sh          # once: ~30 MB of place names from GeoNames
 ./target/release/rastro discover
 ./target/release/rastro trips --continent EU
 ./target/release/rastro trips --country AR
 ```
 
-The library lives in `~/Pictures/RASTRO`; use `--library` to put it somewhere else. Importing
+The library lives in `~/Pictures/RASTRO`. To put it somewhere else, set `RASTRO_LIBRARY` (both
+the app and the CLI read it) or pass `--library` to the CLI. Importing
 reads thumbnails and metadata over the cable and changes nothing on the phone. Run it again
 any time: it picks up new photos and updates the ones it already knows.
 

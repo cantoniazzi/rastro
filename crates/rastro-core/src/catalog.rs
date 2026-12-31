@@ -42,6 +42,21 @@ pub struct Stats {
     pub per_month: Vec<(String, u64)>,
 }
 
+/// An asset as shown in a trip.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TripAsset {
+    pub asset_id: i64,
+    /// `trip_stops.position` of the asset's stop, when known.
+    pub stop: Option<i64>,
+    pub kind: String,
+    pub local_time: Option<String>,
+    pub width: u32,
+    pub height: u32,
+    pub duration: Option<f64>,
+    /// Thumbnail path relative to the library root.
+    pub thumbnail: Option<String>,
+}
+
 /// A stored trip, as listed to the user.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TripRecord {
@@ -323,6 +338,30 @@ impl Catalog {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// A trip's assets in capture order.
+    pub fn trip_assets(&self, trip_id: i64) -> Result<Vec<TripAsset>> {
+        let mut statement = self.conn.prepare(
+            "SELECT a.id, t.stop, a.kind, a.local_time, a.width, a.height, a.duration, a.thumbnail
+             FROM trip_assets t JOIN assets a ON a.id = t.asset_id
+             WHERE t.trip_id = ?1 ORDER BY t.position",
+        )?;
+        let assets = statement
+            .query_map([trip_id], |row| {
+                Ok(TripAsset {
+                    asset_id: row.get(0)?,
+                    stop: row.get(1)?,
+                    kind: row.get(2)?,
+                    local_time: row.get(3)?,
+                    width: row.get(4)?,
+                    height: row.get(5)?,
+                    duration: row.get(6)?,
+                    thumbnail: row.get(7)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(assets)
     }
 
     /// Stored trips in chronological order, with their stops.

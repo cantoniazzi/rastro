@@ -13,7 +13,7 @@ mod group;
 pub mod library;
 pub mod model;
 
-pub use catalog::{Catalog, ImportSummary, SourceId, Stats, StopRecord, TripRecord};
+pub use catalog::{Catalog, ImportSummary, SourceId, Stats, StopRecord, TripAsset, TripRecord};
 pub use error::{Error, Result};
 pub use library::Library;
 pub use model::{Camera, GeoPoint, MediaKind, SourceItem, SourceKind};
