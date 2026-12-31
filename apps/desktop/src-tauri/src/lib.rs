@@ -118,6 +118,10 @@ fn discover(state: State<'_, AppState>) -> CommandResult<DiscoverResult> {
 
 #[derive(Clone, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "only the macOS import sends progress")
+)]
 enum ImportEvent {
     Status { stage: String, message: String },
     Device { name: String },
