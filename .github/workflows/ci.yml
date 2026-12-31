@@ -140,8 +140,9 @@ jobs:
       - run: npm run test --if-present
       - run: npm run build
 
-  # The single required status check. Skipped jobs count as passing; failed or
-  # cancelled ones don't.
+  # The single required status check. Only "success" and "skipped" count as passing, so any
+  # other result (failure, cancelled, or "abandoned" when no runner picked a job up) blocks
+  # the merge.
   ci-passed:
     name: CI passed
     if: always()
@@ -153,7 +154,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTS"
-          if grep -Eq '"(failure|cancelled)"' <<< "$RESULTS"; then
-            echo "::error::At least one CI job failed or was cancelled."
+          if ! jq -e 'all(.[]; . == "success" or . == "skipped")' <<< "$RESULTS" > /dev/null; then
+            echo "::error::At least one CI job didn't succeed. Re-run it, or fix it if it failed."
             exit 1
           fi
