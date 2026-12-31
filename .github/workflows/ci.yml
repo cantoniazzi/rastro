@@ -22,7 +22,7 @@ jobs:
     outputs:
       swift: ${{ steps.detect.outputs.swift }}
       rust: ${{ steps.detect.outputs.rust }}
-      web: ${{ steps.detect.outputs.web }}
+      ui: ${{ steps.detect.outputs.ui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +33,7 @@ jobs:
           {
             echo "swift=$(exists platform/macos/rastro-mac-helper/build.sh)"
             echo "rust=$(exists Cargo.toml)"
-            echo "web=$(exists apps/desktop/package.json)"
+            echo "ui=$(exists apps/desktop/package.json)"
           } | tee -a "$GITHUB_OUTPUT"
 
   lint:
@@ -112,10 +112,11 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
 
-  web:
-    name: Frontend
+  # The desktop app's interface: React/TypeScript rendered by the OS WebView inside Tauri.
+  ui:
+    name: Desktop UI (TypeScript)
     needs: detect
-    if: needs.detect.outputs.web == 'true'
+    if: needs.detect.outputs.ui == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -140,7 +141,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [detect, lint, swift, rust, web]
+    needs: [detect, lint, swift, rust, ui]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results
