@@ -180,11 +180,8 @@ fn default_library() -> Result<PathBuf> {
 #[cfg(target_os = "macos")]
 fn import_iphone(library: &mut Library, args: &IphoneArgs) -> Result<()> {
     use std::io::Write;
-    use std::path::Path;
 
-    use anyhow::bail;
-    use rastro_core::SourceKind;
-    use rastro_macos::{Helper, Record, ScanOptions};
+    use rastro_macos::{Helper, ScanEvent, ScanOptions, ingest, scan_iphone};
 
     let helper = Helper::locate()?;
     let options = ScanOptions {
@@ -195,72 +192,36 @@ fn import_iphone(library: &mut Library, args: &IphoneArgs) -> Result<()> {
         concurrency: args.concurrency,
         ..ScanOptions::default()
     };
-    let mut stream = helper.scan(&options)?;
-    let mut source = None;
-    let mut items = Vec::new();
-    let (mut expected, mut skipped, mut thumb_errors, mut meta_errors) = (0, 0, 0, 0);
-    let mut stderr = std::io::stderr();
-
-    for record in &mut stream {
-        match record? {
-            Record::Status { message, .. } => eprintln!("{message}"),
-            Record::Device {
-                name, device_id, ..
-            } => {
-                let external_id = device_id.unwrap_or_else(|| name.clone());
-                source = Some(library.catalog().upsert_source(
-                    SourceKind::Iphone,
-                    &external_id,
-                    &name,
-                )?);
-                eprintln!("Connected to {name}");
-            }
-            Record::Catalog {
-                total, selected, ..
-            } => {
-                expected = selected;
-                eprintln!("{selected} of {total} items on the phone are in range");
-            }
-            Record::Item(item) => {
-                thumb_errors += usize::from(item.thumb_error.is_some());
-                meta_errors += usize::from(item.meta_error.is_some());
-                let thumbnail = item
-                    .thumb
-                    .as_deref()
-                    .and_then(|path| library.relative_path(Path::new(path)));
-                match item.to_source_item(thumbnail) {
-                    Some(source_item) => items.push(source_item),
-                    None => skipped += 1,
-                }
-                let done = items.len() + skipped;
-                if done % 25 == 0 || done as u64 == expected {
-                    let _ = write!(stderr, "\rReading {done}/{expected}");
-                    let _ = stderr.flush();
-                }
-            }
-            Record::Error { message, .. } => bail!(message),
-            _ => {}
+    let scan = scan_iphone(&helper, &options, |event| match event {
+        ScanEvent::Status { message, .. } => eprintln!("{message}"),
+        ScanEvent::Device { name } => eprintln!("Connected to {name}"),
+        ScanEvent::Catalog { selected, total } => {
+            eprintln!("{selected} of {total} items on the phone are in range");
         }
-    }
+        ScanEvent::Progress { done, total } => {
+            let mut stderr = std::io::stderr();
+            let _ = write!(stderr, "\rReading {done}/{total}");
+            let _ = stderr.flush();
+        }
+    })?;
     eprintln!();
-    stream.finish()?;
 
-    let source = source.context("the phone was never identified")?;
-    let summary = library.catalog_mut().import(source, &items)?;
+    let report = ingest(library, &scan)?;
     eprintln!(
         "Imported {} files: {} new assets, {} updated{}",
-        items.len(),
-        summary.assets_created,
-        summary.assets_updated,
-        if skipped > 0 {
-            format!(", {skipped} unsupported files skipped")
+        report.files,
+        report.summary.assets_created,
+        report.summary.assets_updated,
+        if report.skipped > 0 {
+            format!(", {} unsupported files skipped", report.skipped)
         } else {
             String::new()
         }
     );
-    if thumb_errors + meta_errors > 0 {
+    if report.thumbnail_errors + report.metadata_errors > 0 {
         eprintln!(
-            "{thumb_errors} thumbnails and {meta_errors} metadata reads failed; run the import again to retry"
+            "{} thumbnails and {} metadata reads failed; run the import again to retry",
+            report.thumbnail_errors, report.metadata_errors
         );
     }
     Ok(())

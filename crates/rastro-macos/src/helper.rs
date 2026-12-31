@@ -27,6 +27,9 @@ pub enum Error {
     Protocol(#[from] serde_json::Error),
     #[error("rastro-mac-helper exited with {0}")]
     Exit(ExitStatus),
+    /// An error the helper reported, with a message meant for the user.
+    #[error("{message}")]
+    Reported { code: String, message: String },
 }
 
 pub struct Helper {
