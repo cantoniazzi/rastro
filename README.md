@@ -103,6 +103,12 @@ cargo build --release              # also builds the Swift helper
 # Plug in your iPhone, unlock it, then:
 ./target/release/rastro import iphone --from 2025-01-01
 ./target/release/rastro stats
+
+# Name places offline and find your trips
+scripts/fetch-geonames.sh          # once: ~30 MB of place names from GeoNames
+./target/release/rastro discover
+./target/release/rastro trips --continent EU
+./target/release/rastro trips --country AR
 ```
 
 The library lives in `~/Pictures/RASTRO`; use `--library` to put it somewhere else. Importing
@@ -124,6 +130,12 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workf
 conventions, and please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Found a security or privacy issue? Please don't open a public issue. See [SECURITY.md](SECURITY.md).
+
+## Acknowledgements
+
+Place names come from [GeoNames](https://www.geonames.org), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data is downloaded by
+`scripts/fetch-geonames.sh` and never leaves your machine; lookups happen offline.
 
 ## License
 

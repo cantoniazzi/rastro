@@ -6,12 +6,14 @@
 
 pub mod capture;
 pub mod catalog;
+pub mod discovery;
 pub mod error;
+pub mod geo;
 mod group;
 pub mod library;
 pub mod model;
 
-pub use catalog::{Catalog, ImportSummary, SourceId, Stats};
+pub use catalog::{Catalog, ImportSummary, SourceId, Stats, StopRecord, TripRecord};
 pub use error::{Error, Result};
 pub use library::Library;
 pub use model::{Camera, GeoPoint, MediaKind, SourceItem, SourceKind};
