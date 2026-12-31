@@ -11,7 +11,7 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
-    /// Library folder, shown so people know where their files are.
+    /// Library folder, shown so people know where their files are; see [`display_path`].
     pub library: String,
     pub assets: u64,
     pub photos: u64,
@@ -71,6 +71,16 @@ pub struct AssetView {
     pub height: u32,
     pub duration: Option<f64>,
     pub thumbnail: Option<String>,
+}
+
+/// A path for people to read: inside the home folder it starts with `~`, which also keeps the
+/// account name out of screenshots.
+pub fn display_path(path: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|home| path.strip_prefix(home).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => format!("~/{}", rest.to_string_lossy()),
+        None => path.to_string_lossy().into_owned(),
+    }
 }
 
 /// Label for trip photos that couldn't be tied to a city.
@@ -360,6 +370,16 @@ mod tests {
         let json = serde_json::to_value(overview).unwrap();
         assert_eq!(json["withLocation"], 5);
         assert_eq!(json["trips"][0]["cities"][0]["country"], "AR");
+    }
+
+    #[test]
+    fn display_paths_hide_the_home_folder() {
+        let home = Path::new("/Users/someone");
+        let show = |path: &str| display_path(Path::new(path), Some(home));
+        assert_eq!(show("/Users/someone/Pictures/RASTRO"), "~/Pictures/RASTRO");
+        assert_eq!(show("/Users/someone"), "~");
+        assert_eq!(show("/Volumes/Photos/RASTRO"), "/Volumes/Photos/RASTRO");
+        assert_eq!(display_path(Path::new("/x"), None), "/x");
     }
 
     #[test]

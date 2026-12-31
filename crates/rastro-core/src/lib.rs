@@ -14,6 +14,7 @@ pub mod error;
 pub mod geo;
 mod group;
 pub mod library;
+pub mod manifest;
 pub mod model;
 
 pub use carousel::{Carousel, CarouselItem, CarouselSummary, Original};

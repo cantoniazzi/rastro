@@ -71,7 +71,7 @@ fn overview(state: State<'_, AppState>) -> CommandResult<Overview> {
         trips.push(view::summarize(&state.root, &trip, &assets));
     }
     Ok(Overview {
-        library: state.root.to_string_lossy().into_owned(),
+        library: view::display_path(&state.root, std::env::home_dir().as_deref()),
         assets: stats.assets,
         photos: stats.photos + stats.live_photos,
         videos: stats.videos,

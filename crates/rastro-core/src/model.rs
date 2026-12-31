@@ -7,12 +7,15 @@ use crate::capture::CaptureTime;
 pub enum SourceKind {
     /// An iPhone or iPad connected over USB.
     Iphone,
+    /// Files already on disk, described by a manifest (see [`crate::manifest`]).
+    Folder,
 }
 
 impl SourceKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Iphone => "iphone",
+            Self::Folder => "folder",
         }
     }
 }
