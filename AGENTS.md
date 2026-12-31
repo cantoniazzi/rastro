@@ -52,7 +52,12 @@ These protect user data. A change that breaks one of them is wrong, however well
 
 ## Workflow
 
-- **Never commit to `main`.** Work on a branch named `<type>/<scope>-<short-description>`.
+- **Never commit to `main`.** It's protected anyway. Work on a branch named
+  `<type>/<scope>-<short-description>`.
+- **Run the checks CI runs before pushing** (`.github/workflows/ci.yml`): `shellcheck` on
+  scripts, `swift format lint --strict`, `./build.sh` and `tests/run.sh` for the Swift helper,
+  `cargo fmt --check`, `clippy -D warnings` and `cargo test` for Rust, and lint, typecheck and
+  test for the frontend.
 - **One deliverable per pull request**, with a Conventional Commits title. PRs are
   squash-merged, so the title becomes the commit on `main`.
 - **Agents open pull requests; the maintainer merges them.** Don't merge, approve or close PRs
