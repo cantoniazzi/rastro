@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Jobs switch on by themselves as each part of the codebase lands, so the required
+  # "CI passed" check never has to change.
+  detect:
+    name: Detect components
+    runs-on: ubuntu-latest
+    outputs:
+      swift: ${{ steps.detect.outputs.swift }}
+      rust: ${{ steps.detect.outputs.rust }}
+      ui: ${{ steps.detect.outputs.ui }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: detect
+        run: |
+          exists() { if [ -e "$1" ]; then echo true; else echo false; fi; }
+          {
+            echo "swift=$(exists platform/macos/rastro-mac-helper/build.sh)"
+            echo "rust=$(exists Cargo.toml)"
+            echo "ui=$(exists apps/desktop/package.json)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Workflows (actionlint)
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+      - name: Shell scripts (shellcheck)
+        run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
+      - name: No media, catalogs or env files
+        # This is a public repository for a photo app. .gitignore keeps personal files out
+        # locally; this step catches anything added with `git add -f`.
+        run: |
+          media='\.(heic|heif|jpe?g|png|gif|webp|avif|tiff?|dng|raw|cr[23]|nef|arw|orf|rw2|mov|mp4|m4v|avi|mkv|3gp|aae|sqlite3?|db)$'
+          allowed='^(apps/desktop/src-tauri/icons|apps/desktop/public|docs/assets)/|(^|/)tests/fixtures/'
+          offenders=$(git ls-files | grep -Ei "$media" | grep -Ev "$allowed" || true)
+          offenders+=$(git ls-files | grep -E '(^|/)\.env(\..+)?$' | grep -v '\.env\.example$' || true)
+          if [ -n "$offenders" ]; then
+            echo "::error::Personal media, catalogs or env files must not be committed:"
+            echo "$offenders"
+            exit 1
+          fi
+
+  swift:
+    name: macOS helper (Swift)
+    needs: detect
+    if: needs.detect.outputs.swift == 'true'
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: platform/macos/rastro-mac-helper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: swift --version
+      - name: Lint
+        run: swift format lint --strict --recursive Sources tests
+      - name: Build
+        run: ./build.sh
+      - name: Test
+        run: tests/run.sh
+
+  rust:
+    name: Rust
+    needs: detect
+    if: needs.detect.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux system dependencies (Tauri)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --workspace --locked
+
+  # The desktop app's interface: React/TypeScript rendered by the OS WebView inside Tauri.
+  ui:
+    name: Desktop UI (TypeScript)
+    needs: detect
+    if: needs.detect.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run typecheck --if-present
+      - run: npm run test --if-present
+      - run: npm run build
+
+  # The single required status check. Skipped jobs count as passing; failed or
+  # cancelled ones don't.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [detect, lint, swift, rust, ui]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check job results
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if grep -Eq '"(failure|cancelled)"' <<< "$RESULTS"; then
+            echo "::error::At least one CI job failed or was cancelled."
+            exit 1
+          fi

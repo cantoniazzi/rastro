@@ -27,6 +27,11 @@ can land quickly.
 5. Pull requests are **squash-merged**. The PR title becomes the commit on `main`, which keeps
    history linear and readable, so make the title count.
 
+`main` is protected. Nobody pushes to it directly, maintainers included. Changes land only
+through pull requests whose **CI passed** check is green. CI runs on every pull request: lint
+(workflows, shell scripts, and a guard against committed media, catalogs or env files), plus
+the Swift, Rust and desktop UI checks for whichever of those parts exist.
+
 ## Commit messages
 
 We follow [Conventional Commits 1.0](https://www.conventionalcommits.org/en/v1.0.0/):
