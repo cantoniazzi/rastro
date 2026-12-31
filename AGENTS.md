@@ -15,7 +15,8 @@ macOS-first and built to go cross-platform.
 | Desktop UI | Tauri 2, React, TypeScript, Vite | `apps/desktop/` |
 | Portable core | Rust: catalog (SQLite), import, discovery, ranking, edit recipes, render, AI providers | `crates/rastro-core/` |
 | Dev CLI | Rust | `crates/rastro-cli/` |
-| macOS adapter | Swift helper for ImageCaptureCore (iPhone) and ImageIO, emitting JSON lines | `platform/macos/rastro-mac-helper/` |
+| macOS adapter | Rust crate that runs the Swift helper and maps its records to core types | `crates/rastro-macos/` |
+| macOS helper | Swift CLI for ImageCaptureCore (iPhone) and ImageIO, emitting JSON lines; built by `rastro-macos`'s `build.rs` | `platform/macos/rastro-mac-helper/` |
 | Decisions | Architecture Decision Records | `docs/adr/` |
 
 This is the target layout. Some directories land in upcoming pull requests; check what exists

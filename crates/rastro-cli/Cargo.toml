@@ -1,0 +1,24 @@
+[package]
+name = "rastro-cli"
+description = "Command-line interface for RASTRO, for development and scripting."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rastro"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+rastro-core.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rastro-macos.workspace = true
+
+[lints]
+workspace = true

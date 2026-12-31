@@ -86,15 +86,28 @@ Significant decisions are recorded as Architecture Decision Records in `docs/adr
 
 ## Getting started
 
-Not yet. The first runnable build is landing over the next few pull requests. Star or watch the
-repo to follow along.
+There's no app to download yet; the desktop app lands over the next few pull requests. Until
+then, the command-line tool already imports from an iPhone.
 
 What you'll need:
 
 - macOS 14 or later (Apple silicon or Intel)
 - Xcode Command Line Tools
 - [Rust](https://rustup.rs) (stable)
-- [Node.js](https://nodejs.org) 20 or later
+- [Node.js](https://nodejs.org) 20 or later (for the desktop app, soon)
+
+```sh
+git clone https://github.com/cantoniazzi/rastro && cd rastro
+cargo build --release              # also builds the Swift helper
+
+# Plug in your iPhone, unlock it, then:
+./target/release/rastro import iphone --from 2025-01-01
+./target/release/rastro stats
+```
+
+The library lives in `~/Pictures/RASTRO`; use `--library` to put it somewhere else. Importing
+reads thumbnails and metadata over the cable and changes nothing on the phone. Run it again
+any time: it picks up new photos and updates the ones it already knows.
 
 ## Roadmap
 
