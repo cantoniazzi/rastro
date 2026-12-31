@@ -23,7 +23,6 @@ jobs:
       swift: ${{ steps.detect.outputs.swift }}
       rust: ${{ steps.detect.outputs.rust }}
       web: ${{ steps.detect.outputs.web }}
-      shell: ${{ steps.detect.outputs.shell }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,18 +34,22 @@ jobs:
             echo "swift=$(exists platform/macos/rastro-mac-helper/build.sh)"
             echo "rust=$(exists Cargo.toml)"
             echo "web=$(exists apps/desktop/package.json)"
-            echo "shell=$(if [ -n "$(git ls-files '*.sh')" ]; then echo true; else echo false; fi)"
           } | tee -a "$GITHUB_OUTPUT"
 
-  hygiene:
-    name: Repository hygiene
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Block personal media, catalogs and env files
-        # .gitignore keeps these out locally; this catches anything force-added.
+      - name: Workflows (actionlint)
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+      - name: Shell scripts (shellcheck)
+        run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
+      - name: No media, catalogs or env files
+        # This is a public repository for a photo app. .gitignore keeps personal files out
+        # locally; this step catches anything added with `git add -f`.
         run: |
           media='\.(heic|heif|jpe?g|png|gif|webp|avif|tiff?|dng|raw|cr[23]|nef|arw|orf|rw2|mov|mp4|m4v|avi|mkv|3gp|aae|sqlite3?|db)$'
           allowed='^(apps/desktop/src-tauri/icons|apps/desktop/public|docs/assets)/|(^|/)tests/fixtures/'
@@ -57,20 +60,6 @@ jobs:
             echo "$offenders"
             exit 1
           fi
-      - name: Lint workflows
-        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
-
-  shell:
-    name: Shell scripts
-    needs: detect
-    if: needs.detect.outputs.shell == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: shellcheck
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
   swift:
     name: macOS helper (Swift)
@@ -151,7 +140,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [detect, hygiene, shell, swift, rust, web]
+    needs: [detect, lint, swift, rust, web]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results

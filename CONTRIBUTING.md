@@ -28,9 +28,9 @@ can land quickly.
    history linear and readable, so make the title count.
 
 `main` is protected. Nobody pushes to it directly, maintainers included. Changes land only
-through pull requests whose **CI passed** and **Conventional PR title** checks are green.
-CI runs on every pull request: repository hygiene (no media, catalogs or env files), workflow
-and shell linting, and the Swift, Rust and frontend checks for whichever of those parts exist.
+through pull requests whose **CI passed** check is green. CI runs on every pull request: lint
+(workflows, shell scripts, and a guard against committed media, catalogs or env files), plus
+the Swift, Rust and frontend checks for whichever of those parts exist.
 
 ## Commit messages
 
