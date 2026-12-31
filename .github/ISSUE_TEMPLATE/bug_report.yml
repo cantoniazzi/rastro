@@ -1,0 +1,49 @@
+name: Bug report
+description: Something isn't working as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Please don't attach personal photos or videos.** If a specific
+        file triggers the bug, describe its format, size and metadata instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect to see?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect the phone
+        2. Click "Import"
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15.7 (Apple silicon)
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source device or location
+      placeholder: iPhone 15 Pro on iOS 26.2, or an external drive
+  - type: input
+    id: version
+    attributes:
+      label: RASTRO version or commit
+      placeholder: main @ abc1234
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove personal paths, names and locations before pasting.
+      render: text

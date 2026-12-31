@@ -1,0 +1,117 @@
+<div align="center">
+
+# RASTRO
+
+**Your camera roll: rescued, sorted and ready to post, without leaving your machine.**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)
+![Platform: macOS first](https://img.shields.io/badge/platform-macOS%20first-lightgrey.svg)
+[![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196.svg)](https://www.conventionalcommits.org)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
+</div>
+
+> **rastro** */ˈʁas.tɾu/* (Portuguese, noun): trail, trace; the marks something leaves behind as it passes.
+
+## TL;DR
+
+It's December 31st. My phone holds two years of my life: trips, food, friends, and 400 nearly
+identical photos of the same sunset. It's also the only copy of all of it, and phones have a
+habit of dying right when you need them.
+
+So the plan was simple. Before the year ends, get everything off the phone, sort it, throw out
+the junk, find the good ones, edit them and post a few "my year in photos" carousels.
+
+Then I did the math. Thousands of photos and videos. Analyze, catalog, cull, figure out where
+each one was taken, edit, write captions. By hand. On New Year's Eve.
+
+So I did what any reasonable engineer would do: I spent New Year's Eve building a program so I
+would never have to do that by hand again.
+
+**RASTRO** pulls photos and videos straight off your phone, never touches the originals, works
+out where you've been, picks the shots worth keeping and hands you carousels ready to post.
+It runs on your computer, and your library stays there.
+
+*Powered by industrial-grade laziness.* 🦥
+
+## What it does
+
+> [!NOTE]
+> RASTRO is **pre-alpha**. This is the plan; checked items have landed on `main`.
+
+- [ ] **Import straight from your phone.** Plug an iPhone in over USB and import directly. No
+      iCloud, no Photos app, no "export unmodified originals" dance.
+- [ ] **Originals are sacred.** RASTRO never modifies or deletes an original. Edits are recipes
+      stored next to the photo, never applied on top of it.
+- [ ] **Trips found for you.** It works out where "home" is, notices when you were away and
+      groups those days into trips, then names them offline, with no geocoding API.
+- [ ] **The good ones first.** Shots are ranked by sharpness, exposure and variety. Bursts and
+      near-duplicates are folded together, so you review that sunset once, not 400 times.
+- [ ] **Carousel studio.** A 4:5 crop, a handful of sliders and presets. The same engine
+      renders the preview and the export, so what you see is what gets posted.
+- [ ] **Captions, if you want them.** Optional AI-suggested captions. You opt in per request,
+      and only a downscaled copy with metadata stripped ever leaves your machine.
+- [ ] **Everywhere, eventually.** macOS first, then Linux and Windows. Android, cameras,
+      external drives and cloud sources come after that.
+
+## Principles
+
+1. **Local-first.** Your library is a folder on your disk. No account, no server.
+2. **Originals are read-only.** Anything that could change or delete a source file is explicit,
+   opt-in and confirmed by you.
+3. **Private by default.** Nothing leaves your machine unless you send it, and RASTRO shows you
+   exactly what is going where before it does.
+4. **Portable core, native edges.** Catalog, import, discovery and rendering live in a plain
+   Rust core that runs anywhere. Each OS gets a thin adapter for the things only it can do.
+5. **Boring storage, sharp UX.** SQLite and plain files underneath, a fast interface on top.
+
+## Architecture
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│  Desktop app: Tauri 2 + React / TypeScript                  │
+├─────────────────────────────────────────────────────────────┤
+│  rastro-core (Rust)                                         │
+│  catalog (SQLite) · import · trip discovery · ranking ·     │
+│  edit recipes · render / export · AI providers              │
+├──────────────────────────────┬──────────────────────────────┤
+│  Platform adapters           │  Sources                     │
+│  macOS: ImageCaptureCore,    │  iPhone · folders · drives   │
+│  ImageIO (Linux/Windows next)│  (later) Android · cloud     │
+└──────────────────────────────┴──────────────────────────────┘
+```
+
+Significant decisions are recorded as Architecture Decision Records in `docs/adr/`.
+
+## Getting started
+
+Not yet. The first runnable build is landing over the next few pull requests. Star or watch the
+repo to follow along.
+
+What you'll need:
+
+- macOS 14 or later (Apple silicon or Intel)
+- Xcode Command Line Tools
+- [Rust](https://rustup.rs) (stable)
+- [Node.js](https://nodejs.org) 20 or later
+
+## Roadmap
+
+| Milestone | Scope | Status |
+| --- | --- | --- |
+| **M0 · Pilot** | iPhone import on macOS, catalog, trip discovery, carousel studio, export, opt-in captions | 🚧 In progress |
+| **M1 · Library** | Folders and external drives as sources, managed store, search, map view | Planned |
+| **M2 · On-device AI** | Local embeddings for semantic search and near-duplicates, smart crop | Planned |
+| **M3 · Cross-platform** | Linux and Windows builds, Android import | Planned |
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
+conventions, and please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Found a security or privacy issue? Please don't open a public issue. See [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) © 2026 RASTRO contributors

@@ -1,0 +1,100 @@
+# ── Personal data: never commit ────────────────────────────────────────────
+# RASTRO is a photo library. Real media, catalogs and exports must never land in
+# this public repository. Tests use small synthetic fixtures under tests/fixtures/.
+*.heic
+*.heif
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.avif
+*.tif
+*.tiff
+*.dng
+*.raw
+*.cr2
+*.cr3
+*.nef
+*.arw
+*.orf
+*.rw2
+*.mov
+*.mp4
+*.m4v
+*.avi
+*.mkv
+*.3gp
+*.aae
+# Case variants that iPhones and cameras produce
+*.HEIC
+*.HEIF
+*.JPG
+*.JPEG
+*.PNG
+*.GIF
+*.DNG
+*.MOV
+*.MP4
+*.M4V
+*.AAE
+
+# Allow-listed assets that ship with the code
+!apps/desktop/src-tauri/icons/**
+!apps/desktop/public/**
+!docs/assets/**
+!tests/fixtures/**
+
+# Catalogs, libraries and exports
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+*.db-*
+*.rastrolibrary/
+/library/
+/exports/
+/thumbnails/
+
+# Downloaded reference data (fetched by scripts, not versioned)
+/data/geonames/*.txt
+/data/geonames/*.zip
+
+# ── Secrets ─────────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+
+# ── Rust ────────────────────────────────────────────────────────────────────
+/target/
+**/target/
+**/*.rs.bk
+
+# ── Node / frontend ─────────────────────────────────────────────────────────
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+
+# ── Swift / Xcode ───────────────────────────────────────────────────────────
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+
+# ── Python (scripts) ────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+
+# ── Editors and OS ──────────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

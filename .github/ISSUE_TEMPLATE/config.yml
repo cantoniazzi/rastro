@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security or privacy vulnerability
+    url: https://github.com/cantoniazzi/rastro/security/advisories/new
+    about: Please report vulnerabilities privately, not as public issues.
