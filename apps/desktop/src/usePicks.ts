@@ -1,18 +1,39 @@
-// Photos the user picked for posting. Asset ids are stable across imports and rediscovery, so
-// picks survive both. They live in the webview's storage for now; carousels move them into the
-// catalog.
+// Photos the user picked for posting, per library. Asset ids are stable across imports and
+// rediscovery, so picks survive both, but they only mean something in their own library.
+// They live in the webview's storage, which every library shares, hence the key per library.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-const STORAGE_KEY = "rastro.picks.v1";
+const STORAGE_KEY = "rastro.picks.v2";
+/** Before picks were kept per library, they all belonged to the default one. */
+const LEGACY_KEY = "rastro.picks.v1";
+const DEFAULT_LIBRARY = "~/Pictures/RASTRO";
 
-function read(): Set<number> {
+type PicksByLibrary = Record<string, number[]>;
+
+const ids = (value: unknown): number[] =>
+  Array.isArray(value) ? value.filter((id): id is number => Number.isInteger(id)) : [];
+
+export function parsePicks(stored: string | null, legacy: string | null): PicksByLibrary {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const ids: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(ids) ? ids.filter((id): id is number => Number.isInteger(id)) : []);
+    if (stored) {
+      const parsed: unknown = JSON.parse(stored);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return Object.fromEntries(Object.entries(parsed).map(([library, value]) => [library, ids(value)]));
+      }
+    }
+    if (legacy) return { [DEFAULT_LIBRARY]: ids(JSON.parse(legacy)) };
   } catch {
-    return new Set();
+    // Unreadable storage starts over rather than breaking the app.
+  }
+  return {};
+}
+
+function read(): PicksByLibrary {
+  try {
+    return parsePicks(localStorage.getItem(STORAGE_KEY), localStorage.getItem(LEGACY_KEY));
+  } catch {
+    return {};
   }
 }
 
@@ -24,33 +45,48 @@ export interface Picks {
   ids: ReadonlySet<number>;
 }
 
-export function usePicks(): Picks {
-  const [ids, setIds] = useState<Set<number>>(read);
+/** `library` is the overview's library path; until it's known there are no picks. */
+export function usePicks(library: string | null): Picks {
+  const [all, setAll] = useState<PicksByLibrary>(read);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]));
-  }, [ids]);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  }, [all]);
 
-  const toggle = useCallback((id: number) => {
-    setIds((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }, []);
+  const current = useMemo(() => new Set(library ? (all[library] ?? []) : []), [all, library]);
 
-  const set = useCallback((changed: number[], picked: boolean) => {
-    setIds((current) => {
-      const next = new Set(current);
-      for (const id of changed) {
-        if (picked) next.add(id);
-        else next.delete(id);
-      }
-      return next;
-    });
-  }, []);
+  const update = useCallback(
+    (change: (picked: Set<number>) => void) => {
+      if (!library) return;
+      setAll((previous) => {
+        const next = new Set(previous[library] ?? []);
+        change(next);
+        return { ...previous, [library]: [...next] };
+      });
+    },
+    [library],
+  );
 
-  const has = useCallback((id: number) => ids.has(id), [ids]);
+  const toggle = useCallback(
+    (id: number) =>
+      update((picked) => {
+        if (!picked.delete(id)) picked.add(id);
+      }),
+    [update],
+  );
 
-  return { has, toggle, set, count: ids.size, ids };
+  const set = useCallback(
+    (changed: number[], picked: boolean) =>
+      update((selection) => {
+        for (const id of changed) {
+          if (picked) selection.add(id);
+          else selection.delete(id);
+        }
+      }),
+    [update],
+  );
+
+  const has = useCallback((id: number) => current.has(id), [current]);
+
+  return { has, toggle, set, count: current.size, ids: current };
 }

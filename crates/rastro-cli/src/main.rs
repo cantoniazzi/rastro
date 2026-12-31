@@ -58,6 +58,12 @@ struct TripsArgs {
 enum ImportSource {
     /// Import from an iPhone connected over USB (macOS only). Nothing on the phone changes.
     Iphone(IphoneArgs),
+    /// Register files already inside the library, with the dates and places a manifest gives
+    /// them. Used to build demo and test libraries; see scripts/demo-library.sh.
+    Manifest {
+        /// Tab-separated manifest (format in rastro_core::manifest).
+        file: PathBuf,
+    },
 }
 
 #[derive(Args)]
@@ -88,6 +94,9 @@ fn main() -> Result<()> {
         Command::Import {
             source: ImportSource::Iphone(args),
         } => import_iphone(&mut library, &args)?,
+        Command::Import {
+            source: ImportSource::Manifest { file },
+        } => import_manifest(&mut library, &file)?,
         Command::Stats => {}
         Command::Discover { geodata } => return discover(&mut library, geodata),
         Command::Trips(args) => return print_trips(&library, &args),
@@ -230,6 +239,20 @@ fn import_iphone(library: &mut Library, args: &IphoneArgs) -> Result<()> {
 #[cfg(not(target_os = "macos"))]
 fn import_iphone(_library: &mut Library, _args: &IphoneArgs) -> Result<()> {
     anyhow::bail!("importing from an iPhone is only supported on macOS for now")
+}
+
+fn import_manifest(library: &mut Library, file: &std::path::Path) -> Result<()> {
+    let text = std::fs::read_to_string(file)
+        .with_context(|| format!("couldn't read {}", file.display()))?;
+    let entries = rastro_core::manifest::parse(&text)?;
+    let summary = rastro_core::manifest::import(library, &entries)?;
+    println!(
+        "Imported {} files: {} new assets, {} updated.",
+        entries.len(),
+        summary.assets_created,
+        summary.assets_updated
+    );
+    Ok(())
 }
 
 fn print_stats(library: &Library) -> Result<()> {

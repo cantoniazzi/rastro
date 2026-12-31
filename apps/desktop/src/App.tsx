@@ -41,7 +41,7 @@ export function App() {
   const [showShort, setShowShort] = useState(false);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const picks = usePicks();
+  const picks = usePicks(overview?.library ?? null);
 
   const refresh = useCallback(() => {
     loadOverview().then(setOverview, (failure: unknown) => setError(errorMessage(failure)));

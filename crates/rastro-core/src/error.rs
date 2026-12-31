@@ -20,6 +20,9 @@ pub enum Error {
 
     #[error("{what} {id} doesn't exist")]
     NotFound { what: &'static str, id: i64 },
+
+    #[error("manifest line {line}: {message}")]
+    Manifest { line: usize, message: String },
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

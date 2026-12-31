@@ -35,21 +35,42 @@ It runs on your computer, and your library stays there.
 
 *Powered by industrial-grade laziness.* 🦥
 
+## A quick look
+
+**Your trips, found for you.** Filter them by year, continent or country.
+
+![The trips grid, with year and place filters in the sidebar](docs/assets/screenshots/trips.jpg)
+
+**Pick the keepers.** A trip shows its photos city by city. Click the circle on a photo to pick it.
+
+![A trip split into Lisbon and Porto, with eight photos picked](docs/assets/screenshots/trip.jpg)
+
+**Edit the carousel.** Reorder it, reframe each 4:5 crop, and pick a look or fine-tune the sliders.
+
+![The carousel studio with the Warm look applied to a sunset over Porto](docs/assets/screenshots/studio.jpg)
+
+**Export and post.** You get numbered 1080 × 1350 JPEGs with no location or camera data inside.
+
+![The export dialog](docs/assets/screenshots/export.jpg)
+
+The photos are public-domain shots from Wikimedia Commons, and the trips are made up. See
+[Try it without a phone](#try-it-without-a-phone).
+
 ## What it does
 
 > [!NOTE]
 > RASTRO is **pre-alpha**. This is the plan; checked items have landed on `main`.
 
-- [ ] **Import straight from your phone.** Plug an iPhone in over USB and import directly. No
+- [x] **Import straight from your phone.** Plug an iPhone in over USB and import directly. No
       iCloud, no Photos app, no "export unmodified originals" dance.
-- [ ] **Originals are sacred.** RASTRO never modifies or deletes an original. Edits are recipes
+- [x] **Originals are sacred.** RASTRO never modifies or deletes an original. Edits are recipes
       stored next to the photo, never applied on top of it.
-- [ ] **Trips found for you.** It works out where "home" is, notices when you were away and
+- [x] **Trips found for you.** It works out where "home" is, notices when you were away and
       groups those days into trips, then names them offline, with no geocoding API.
 - [ ] **The good ones first.** Shots are ranked by sharpness, exposure and variety. Bursts and
       near-duplicates are folded together, so you review that sunset once, not 400 times.
-- [ ] **Carousel studio.** A 4:5 crop, a handful of sliders and presets. The same engine
-      renders the preview and the export, so what you see is what gets posted.
+- [x] **Carousel studio.** A 4:5 crop, a handful of sliders and presets. The preview and
+      the export run the same color math, so what you see is what gets posted.
 - [ ] **Captions, if you want them.** Optional AI-suggested captions. You opt in per request,
       and only a downscaled copy with metadata stripped ever leaves your machine.
 - [ ] **Everywhere, eventually.** macOS first, then Linux and Windows. Android, cameras,
@@ -140,6 +161,22 @@ The library lives in `~/Pictures/RASTRO`. To put it somewhere else, set `RASTRO_
 the app and the CLI read it) or pass `--library` to the CLI. Importing
 reads thumbnails and metadata over the cable and changes nothing on the phone. Run it again
 any time: it picks up new photos and updates the ones it already knows.
+
+### Try it without a phone
+
+`scripts/demo-library.sh` builds a demo library from about 40 public-domain photos with
+made-up trips to Lisbon and Porto, Rome, and Buenos Aires and Bariloche. The screenshots above
+come from it. It downloads the photos from Wikimedia Commons once (credits in
+[scripts/demo/README.md](scripts/demo/README.md)), so it needs a network connection the first time.
+
+```sh
+scripts/demo-library.sh            # builds ~/Pictures/RASTRO-demo
+cd apps/desktop
+RASTRO_LIBRARY=~/Pictures/RASTRO-demo npm run tauri dev
+```
+
+Under the hood it writes a small manifest and runs `rastro import manifest`, which catalogs
+files already in the library from a tab-separated list of names, times and coordinates.
 
 ## Roadmap
 

@@ -4,7 +4,7 @@
 use chrono::Utc;
 use rusqlite::{OptionalExtension, params};
 
-use crate::catalog::Catalog;
+use crate::catalog::{Catalog, SourceId};
 use crate::edit::Recipe;
 use crate::error::{Error, Result};
 
@@ -210,6 +210,18 @@ impl Catalog {
             originals.extend(original);
         }
         Ok(originals)
+    }
+
+    /// The resource a source knows by `source_item_id`.
+    pub fn resource_id(&self, source: SourceId, source_item_id: &str) -> Result<Option<i64>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id FROM resources WHERE source_id = ?1 AND source_item_id = ?2",
+                params![source.0, source_item_id],
+                |row| row.get(0),
+            )
+            .optional()?)
     }
 
     /// Records where a downloaded original lives, relative to the library root.
