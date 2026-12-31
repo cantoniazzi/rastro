@@ -5,12 +5,19 @@ use std::path::Path;
 use chrono::Utc;
 use rusqlite::{Connection, OptionalExtension, ToSql, Transaction, params};
 
+use chrono::NaiveDate;
+
+use crate::discovery::{DatedAsset, Trip};
 use crate::error::{Error, Result};
+use crate::geo::Place;
 use crate::group::{Group, group_items};
-use crate::model::{MediaKind, SourceItem, SourceKind};
+use crate::model::{GeoPoint, MediaKind, SourceItem, SourceKind};
 
 /// Forward-only schema migrations. Never edit one that has shipped; append a new one.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_initial.sql"),
+    include_str!("migrations/0002_discovery.sql"),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SourceId(pub i64);
@@ -33,6 +40,30 @@ pub struct Stats {
     pub with_exact_time: u64,
     /// `(YYYY-MM, assets)` in chronological order.
     pub per_month: Vec<(String, u64)>,
+}
+
+/// A stored trip, as listed to the user.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TripRecord {
+    pub id: i64,
+    pub name: String,
+    pub start: NaiveDate,
+    pub end: NaiveDate,
+    pub countries: Vec<String>,
+    pub continents: Vec<String>,
+    pub asset_count: u64,
+    pub stops: Vec<StopRecord>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StopRecord {
+    pub position: i64,
+    pub city: String,
+    pub country_code: String,
+    pub country: String,
+    pub start: NaiveDate,
+    pub end: NaiveDate,
+    pub asset_count: u64,
 }
 
 pub struct Catalog {
@@ -118,6 +149,231 @@ impl Catalog {
             .query_map([], |row| Ok((row.get(0)?, count(row, 1)?)))?
             .collect::<rusqlite::Result<_>>()?;
         Ok(stats)
+    }
+
+    /// Geotagged assets that haven't been named yet.
+    pub fn assets_missing_places(&self) -> Result<Vec<(i64, GeoPoint)>> {
+        let mut statement = self.conn.prepare(
+            "SELECT a.id, a.lat, a.lon FROM assets a
+             LEFT JOIN asset_places p ON p.asset_id = a.id
+             WHERE a.lat IS NOT NULL AND a.lon IS NOT NULL AND p.asset_id IS NULL",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, f64>(1)?,
+                row.get::<_, f64>(2)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (id, lat, lon) = row?;
+            if let Some(point) = GeoPoint::new(lat, lon, None) {
+                out.push((id, point));
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn save_places(&mut self, places: &[(i64, Place)]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut statement = tx.prepare(
+                "INSERT OR REPLACE INTO asset_places
+                    (asset_id, geoname_id, city, country_code, country, continent, distance_km)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            )?;
+            for (asset_id, place) in places {
+                statement.execute(params![
+                    asset_id,
+                    place.geoname_id,
+                    place.city,
+                    place.country_code,
+                    place.country,
+                    place.continent,
+                    place.distance_km,
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Every asset with a capture date, with its location and place when known.
+    pub fn dated_assets(&self) -> Result<Vec<DatedAsset>> {
+        let mut statement = self.conn.prepare(
+            "SELECT a.id, substr(a.local_time, 1, 10), coalesce(a.utc_time, 0), a.lat, a.lon,
+                    p.geoname_id, p.city, p.country_code, p.country, p.continent, p.distance_km
+             FROM assets a LEFT JOIN asset_places p ON p.asset_id = a.id
+             WHERE a.local_time IS NOT NULL",
+        )?;
+        let rows = statement.query_map([], |row| {
+            let date: String = row.get(1)?;
+            let lat: Option<f64> = row.get(3)?;
+            let lon: Option<f64> = row.get(4)?;
+            let place = match row.get::<_, Option<i64>>(5)? {
+                Some(geoname_id) => Some(Place {
+                    geoname_id,
+                    city: row.get(6)?,
+                    country_code: row.get(7)?,
+                    country: row.get(8)?,
+                    continent: row.get(9)?,
+                    distance_km: row.get(10)?,
+                }),
+                None => None,
+            };
+            Ok((
+                row.get::<_, i64>(0)?,
+                date,
+                row.get::<_, i64>(2)?,
+                lat,
+                lon,
+                place,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (id, date, utc, lat, lon, place) = row?;
+            let Ok(date) = NaiveDate::parse_from_str(&date, "%Y-%m-%d") else {
+                continue;
+            };
+            let location = match (lat, lon) {
+                (Some(lat), Some(lon)) => GeoPoint::new(lat, lon, None),
+                _ => None,
+            };
+            out.push(DatedAsset {
+                id,
+                date,
+                utc,
+                location,
+                place,
+            });
+        }
+        Ok(out)
+    }
+
+    pub fn setting(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .optional()?)
+    }
+
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            [key, value],
+        )?;
+        Ok(())
+    }
+
+    /// Replaces all trips. Trips are derived data, rebuilt by every discovery run.
+    pub fn replace_trips(&mut self, trips: &[Trip]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM trips", [])?;
+        for trip in trips {
+            let trip_id: i64 = tx.query_row(
+                "INSERT INTO trips (name, start_date, end_date, countries, continents, asset_count)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+                params![
+                    trip.name,
+                    trip.start.to_string(),
+                    trip.end.to_string(),
+                    trip.countries.join(","),
+                    trip.continents.join(","),
+                    trip.asset_ids.len() as i64,
+                ],
+                |row| row.get(0),
+            )?;
+            let mut stop_of = std::collections::HashMap::new();
+            for (position, stop) in trip.stops.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO trip_stops (trip_id, position, city, country_code, country,
+                        start_date, end_date, asset_count)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        trip_id,
+                        position as i64,
+                        stop.city,
+                        stop.country_code,
+                        stop.country,
+                        stop.start.to_string(),
+                        stop.end.to_string(),
+                        stop.asset_ids.len() as i64,
+                    ],
+                )?;
+                for asset_id in &stop.asset_ids {
+                    stop_of.insert(*asset_id, position as i64);
+                }
+            }
+            let mut statement = tx.prepare(
+                "INSERT INTO trip_assets (trip_id, asset_id, position, stop) VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            for (position, asset_id) in trip.asset_ids.iter().enumerate() {
+                statement.execute(params![
+                    trip_id,
+                    asset_id,
+                    position as i64,
+                    stop_of.get(asset_id)
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Stored trips in chronological order, with their stops.
+    pub fn trips(&self) -> Result<Vec<TripRecord>> {
+        let date =
+            |value: String| NaiveDate::parse_from_str(&value, "%Y-%m-%d").unwrap_or_default();
+        let split = |value: String| -> Vec<String> {
+            value
+                .split(',')
+                .filter(|part| !part.is_empty())
+                .map(str::to_string)
+                .collect()
+        };
+        let mut statement = self.conn.prepare(
+            "SELECT id, name, start_date, end_date, countries, continents, asset_count
+             FROM trips ORDER BY start_date, id",
+        )?;
+        let mut trips = statement
+            .query_map([], |row| {
+                Ok(TripRecord {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    start: date(row.get(2)?),
+                    end: date(row.get(3)?),
+                    countries: split(row.get(4)?),
+                    continents: split(row.get(5)?),
+                    asset_count: count(row, 6)?,
+                    stops: Vec::new(),
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut stops = self.conn.prepare(
+            "SELECT position, city, country_code, country, start_date, end_date, asset_count
+             FROM trip_stops WHERE trip_id = ?1 ORDER BY asset_count DESC, position",
+        )?;
+        for trip in &mut trips {
+            trip.stops = stops
+                .query_map([trip.id], |row| {
+                    Ok(StopRecord {
+                        position: row.get(0)?,
+                        city: row.get(1)?,
+                        country_code: row.get(2)?,
+                        country: row.get(3)?,
+                        start: date(row.get(4)?),
+                        end: date(row.get(5)?),
+                        asset_count: count(row, 6)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+        }
+        Ok(trips)
     }
 }
 
