@@ -122,6 +122,54 @@ impl Helper {
     }
 }
 
+impl Helper {
+    /// Starts `iphone-download` for the `<id>\t<file name>` lines in `ids_file`.
+    pub fn download(&self, ids_file: &Path, dest: &Path) -> Result<RecordStream, Error> {
+        let mut command = Command::new(&self.path);
+        command
+            .arg("iphone-download")
+            .arg("--ids")
+            .arg(ids_file)
+            .arg("--dest")
+            .arg(dest);
+        RecordStream::spawn(command)
+    }
+
+    /// Starts `render` for one post.
+    pub fn render(
+        &self,
+        input: &Path,
+        output: &Path,
+        request: &rastro_core::edit::RenderPlan,
+    ) -> Result<RecordStream, Error> {
+        let join = |values: &[f64]| {
+            values
+                .iter()
+                .map(f64::to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let mut command = Command::new(&self.path);
+        command
+            .arg("render")
+            .arg("--in")
+            .arg(input)
+            .arg("--out")
+            .arg(output)
+            .arg("--size")
+            .arg(format!("{}x{}", request.width, request.height))
+            .arg("--quality")
+            .arg(request.quality.to_string());
+        if let Some(crop) = request.crop {
+            command.arg("--crop").arg(join(&crop));
+        }
+        if let Some(matrix) = request.matrix {
+            command.arg("--matrix").arg(join(&matrix));
+        }
+        RecordStream::spawn(command)
+    }
+}
+
 /// Records from a running helper. Iterate it, then call [`RecordStream::finish`].
 pub struct RecordStream {
     child: Child,

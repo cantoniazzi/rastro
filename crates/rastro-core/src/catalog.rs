@@ -17,6 +17,7 @@ use crate::model::{GeoPoint, MediaKind, SourceItem, SourceKind};
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_initial.sql"),
     include_str!("migrations/0002_discovery.sql"),
+    include_str!("migrations/0003_carousels.sql"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,7 +83,7 @@ pub struct StopRecord {
 }
 
 pub struct Catalog {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Catalog {
@@ -588,7 +589,7 @@ fn import_group(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use chrono::DateTime;
 
     use super::*;
@@ -596,7 +597,7 @@ mod tests {
     use crate::group::tests::item;
     use crate::model::GeoPoint;
 
-    fn catalog_with_source() -> (Catalog, SourceId) {
+    pub(crate) fn catalog_with_source() -> (Catalog, SourceId) {
         let catalog = Catalog::open_in_memory().unwrap();
         let source = catalog
             .upsert_source(SourceKind::Iphone, "device-1", "Test iPhone")
@@ -604,7 +605,7 @@ mod tests {
         (catalog, source)
     }
 
-    fn sample() -> Vec<SourceItem> {
+    pub(crate) fn sample() -> Vec<SourceItem> {
         let mut still = item("DCIM/100APPLE/IMG_0001.HEIC", MediaKind::Photo, Some("A"));
         still.capture = capture::resolve(Some("2025:07:14 18:22:31"), Some("+02:00"), None);
         still.location = GeoPoint::new(48.8584, 2.2945, Some(35.0));

@@ -3,12 +3,15 @@
 // A small CLI that wraps Apple frameworks the Rust core can't reach comfortably:
 //   * ImageCaptureCore, to read an iPhone over USB (PTP) without iCloud or Photos.app.
 //   * ImageIO, to decode HEIC/RAW/JPEG into sRGB JPEG derivatives.
+//   * Core Image, to render edited posts from originals.
 //
 // Every command writes one JSON object per line to stdout. Diagnostics go to stderr.
 // The helper is strictly read-only towards the device: it never deletes, renames or
 // modifies anything on it.
 
 import CoreGraphics
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import CryptoKit
 import Foundation
 import ImageCaptureCore
@@ -599,6 +602,112 @@ func decode(_ args: Arguments) -> Never {
     exit(0)
 }
 
+/// Parses `count` comma-separated numbers.
+func numbers(_ raw: String?, count: Int) -> [Double]? {
+    guard let raw else { return nil }
+    let values = raw.split(separator: ",").compactMap {
+        Double($0.trimmingCharacters(in: .whitespaces))
+    }
+    return values.count == count && values.allSatisfy(\.isFinite) ? values : nil
+}
+
+/// Renders an edited post: upright, cropped, color-adjusted and scaled to an exact size, as an
+/// sRGB JPEG with no metadata. The core decides the crop and the color matrix; this only
+/// applies them.
+///
+/// --crop x,y,w,h is a fraction of the upright image, from its top-left corner. Without it, the
+/// largest centered rectangle with the output's aspect ratio is used.
+/// --matrix is 12 numbers, one row per output channel: red, green and blue coefficients, then
+/// an offset. It applies to sRGB-encoded values, like SVG's feColorMatrix in the sRGB space,
+/// so the app can preview it exactly.
+func render(_ args: Arguments) -> Never {
+    guard let input = args.string("in"), let output = args.string("out") else {
+        Output.fail("bad_argument", "render needs --in FILE and --out FILE")
+    }
+    guard
+        let size = numbers(args.string("size")?.replacingOccurrences(of: "x", with: ","), count: 2),
+        size[0] >= 1, size[1] >= 1
+    else {
+        Output.fail("bad_argument", "render needs --size WIDTHxHEIGHT")
+    }
+    let crop = numbers(args.string("crop"), count: 4)
+    if args.string("crop") != nil, crop == nil {
+        Output.fail("bad_argument", "--crop must be x,y,w,h")
+    }
+    let matrix = numbers(args.string("matrix"), count: 12)
+    if args.string("matrix") != nil, matrix == nil {
+        Output.fail("bad_argument", "--matrix must be 12 numbers")
+    }
+    let quality = Double(args.int("quality", default: 90)) / 100
+    let (width, height) = (size[0].rounded(), size[1].rounded())
+
+    guard
+        let image = CIImage(
+            contentsOf: URL(fileURLWithPath: input), options: [.applyOrientationProperty: true])
+    else {
+        Output.fail("decode_failed", "Core Image can't open \(input)")
+    }
+    let extent = image.extent
+    var rect: CGRect
+    if let crop {
+        // Core Image's origin is bottom-left.
+        rect = CGRect(
+            x: extent.minX + crop[0] * extent.width,
+            y: extent.minY + (1 - crop[1] - crop[3]) * extent.height,
+            width: crop[2] * extent.width, height: crop[3] * extent.height)
+    } else {
+        let aspect = width / height
+        let w = min(extent.width, extent.height * aspect)
+        let h = w / aspect
+        rect = CGRect(x: extent.midX - w / 2, y: extent.midY - h / 2, width: w, height: h)
+    }
+    rect = rect.intersection(extent)
+    guard !rect.isNull, rect.width >= 1, rect.height >= 1 else {
+        Output.fail("bad_argument", "--crop falls outside the image")
+    }
+
+    // Clamp before scaling so Lanczos doesn't pull transparent pixels in at the edges.
+    var edited = image.cropped(to: rect)
+        .transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
+        .clampedToExtent()
+    let scale = CIFilter.lanczosScaleTransform()
+    scale.inputImage = edited
+    scale.scale = Float(height / rect.height)
+    scale.aspectRatio = Float((width / rect.width) / (height / rect.height))
+    edited = scale.outputImage ?? edited
+
+    if let m = matrix {
+        let encode = CIFilter.linearToSRGBToneCurve()
+        encode.inputImage = edited
+        let color = CIFilter.colorMatrix()
+        color.inputImage = encode.outputImage
+        color.rVector = CIVector(x: m[0], y: m[1], z: m[2], w: 0)
+        color.gVector = CIVector(x: m[4], y: m[5], z: m[6], w: 0)
+        color.bVector = CIVector(x: m[8], y: m[9], z: m[10], w: 0)
+        color.aVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+        color.biasVector = CIVector(x: m[3], y: m[7], z: m[11], w: 0)
+        let decode = CIFilter.sRGBToneCurveToLinear()
+        decode.inputImage = color.outputImage
+        edited = decode.outputImage ?? edited
+    }
+
+    let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+    guard let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+        let pixels = CIContext().createCGImage(
+            edited.cropped(to: bounds), from: bounds, format: .RGBA8, colorSpace: srgb),
+        let opaque = convertToSRGB(pixels)
+    else {
+        Output.fail("render_failed", "Core Image can't render \(input)")
+    }
+    do {
+        try encodeJPEG(opaque, to: URL(fileURLWithPath: output), quality: quality)
+    } catch {
+        Output.fail("io", error.localizedDescription)
+    }
+    Output.emit("rendered", ["out": output, "width": opaque.width, "height": opaque.height])
+    exit(0)
+}
+
 /// Prints the metadata ImageIO sees in a local image file. Used by tests to prove that
 /// derivatives carry no location or capture metadata.
 func inspect(_ args: Arguments) -> Never {
@@ -727,6 +836,9 @@ let usage = """
                         --ids FILE (lines: <id>[\\t<file name>]) --dest DIR [--concurrency 3]
       decode            Decode an image into an upright sRGB JPEG without metadata.
                         --in FILE --out FILE [--max PIXELS] [--quality 92]
+      render            Render an edited post as an sRGB JPEG without metadata.
+                        --in FILE --out FILE --size WIDTHxHEIGHT [--crop x,y,w,h]
+                        [--matrix 12 numbers] [--quality 90]
       inspect           Print the metadata ImageIO sees in a local image.
                         --in FILE
     """
@@ -741,6 +853,8 @@ case "iphone-download":
     download(arguments, session: session)
 case "decode":
     decode(arguments)
+case "render":
+    render(arguments)
 case "inspect":
     inspect(arguments)
 case "help", "--help", "-h":

@@ -2,6 +2,8 @@
 
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 
+import type { Recipe } from "./edit";
+
 export interface CityCount {
   city: string;
   country: string;
@@ -77,6 +79,41 @@ export type ImportEvent =
   | { type: "saving" }
   | { type: "discovering" };
 
+export interface CarouselCard {
+  id: number;
+  name: string;
+  items: number;
+  cover: string | null;
+}
+
+export interface CarouselItem {
+  assetId: number;
+  kind: "photo" | "video" | "live";
+  time: string | null;
+  width: number;
+  height: number;
+  duration: number | null;
+  thumbnail: string | null;
+  recipe: Recipe;
+}
+
+export interface CarouselDetail {
+  id: number;
+  name: string;
+  items: CarouselItem[];
+}
+
+export type ExportEvent =
+  | { type: "status"; message: string }
+  | { type: "downloading"; done: number; total: number }
+  | { type: "rendering"; done: number; total: number };
+
+export interface ExportResult {
+  folder: string;
+  files: number;
+  problems: string[];
+}
+
 export const loadOverview = () => invoke<Overview>("overview");
 
 export const loadTrip = (id: number) => invoke<TripDetail>("trip", { id });
@@ -87,6 +124,29 @@ export function importIphone(from: string | null, onEvent: (event: ImportEvent) 
   const channel = new Channel<ImportEvent>(onEvent);
   return invoke<ImportResult>("import_iphone", { from, onEvent: channel });
 }
+
+export const loadCarousels = () => invoke<CarouselCard[]>("carousels");
+
+export const createCarousel = (name: string, assetIds: number[]) =>
+  invoke<number>("create_carousel", { name, assetIds });
+
+export const loadCarousel = (id: number) => invoke<CarouselDetail>("carousel", { id });
+
+export const saveCarousel = (id: number, name: string, items: CarouselItem[]) =>
+  invoke<void>("save_carousel", {
+    id,
+    name,
+    items: items.map((item) => ({ assetId: item.assetId, recipe: item.recipe })),
+  });
+
+export const deleteCarousel = (id: number) => invoke<void>("delete_carousel", { id });
+
+export function exportCarousel(id: number, onEvent: (event: ExportEvent) => void) {
+  const channel = new Channel<ExportEvent>(onEvent);
+  return invoke<ExportResult>("export_carousel", { id, onEvent: channel });
+}
+
+export const revealExport = (path: string) => invoke<void>("reveal_export", { path });
 
 /** Turns a library file path into a URL the webview may load. */
 export const fileUrl = (path: string) => convertFileSrc(path);

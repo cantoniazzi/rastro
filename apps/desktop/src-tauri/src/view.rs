@@ -4,7 +4,8 @@
 
 use std::path::Path;
 
-use rastro_core::{TripAsset, TripRecord};
+use rastro_core::edit::Recipe;
+use rastro_core::{Carousel, CarouselSummary, TripAsset, TripRecord};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -177,6 +178,66 @@ pub fn detail(root: &Path, trip: &TripRecord, assets: &[TripAsset]) -> TripDetai
     }
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CarouselCard {
+    pub id: i64,
+    pub name: String,
+    pub items: u64,
+    pub cover: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CarouselDetail {
+    pub id: i64,
+    pub name: String,
+    pub items: Vec<CarouselItemView>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CarouselItemView {
+    pub asset_id: i64,
+    pub kind: String,
+    pub time: Option<String>,
+    pub width: u32,
+    pub height: u32,
+    pub duration: Option<f64>,
+    pub thumbnail: Option<String>,
+    pub recipe: Recipe,
+}
+
+pub fn carousel_card(root: &Path, carousel: &CarouselSummary) -> CarouselCard {
+    CarouselCard {
+        id: carousel.id,
+        name: carousel.name.clone(),
+        items: carousel.items,
+        cover: absolute(root, carousel.cover.as_deref()),
+    }
+}
+
+pub fn carousel_detail(root: &Path, carousel: &Carousel) -> CarouselDetail {
+    CarouselDetail {
+        id: carousel.id,
+        name: carousel.name.clone(),
+        items: carousel
+            .items
+            .iter()
+            .map(|item| CarouselItemView {
+                asset_id: item.asset_id,
+                kind: item.kind.clone(),
+                time: item.local_time.clone(),
+                width: item.width,
+                height: item.height,
+                duration: item.duration,
+                thumbnail: absolute(root, item.thumbnail.as_deref()),
+                recipe: item.recipe,
+            })
+            .collect(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::NaiveDate;
@@ -299,5 +360,31 @@ mod tests {
         let json = serde_json::to_value(overview).unwrap();
         assert_eq!(json["withLocation"], 5);
         assert_eq!(json["trips"][0]["cities"][0]["country"], "AR");
+    }
+
+    #[test]
+    fn carousel_items_carry_their_recipe() {
+        let carousel = Carousel {
+            id: 3,
+            name: "Argentina".into(),
+            items: vec![rastro_core::CarouselItem {
+                asset_id: 9,
+                recipe: Recipe {
+                    warmth: 0.5,
+                    ..Recipe::default()
+                },
+                kind: "photo".into(),
+                local_time: None,
+                width: 4032,
+                height: 3024,
+                duration: None,
+                thumbnail: Some("thumbnails/9.jpg".into()),
+            }],
+        };
+        let json = serde_json::to_value(carousel_detail(Path::new("/l"), &carousel)).unwrap();
+        assert_eq!(json["items"][0]["assetId"], 9);
+        assert_eq!(json["items"][0]["thumbnail"], "/l/thumbnails/9.jpg");
+        assert_eq!(json["items"][0]["recipe"]["warmth"], 0.5);
+        assert!(json["items"][0]["recipe"]["crop"].is_null());
     }
 }

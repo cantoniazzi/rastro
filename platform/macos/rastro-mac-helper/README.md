@@ -6,6 +6,7 @@ Rust core can't reach comfortably.
 - **ImageCaptureCore** reads an iPhone over USB (PTP) directly. It doesn't need iCloud,
   Photos.app or a copy of the library on the Mac.
 - **ImageIO** decodes HEIC, RAW and JPEG into upright sRGB JPEG derivatives with no metadata.
+- **Core Image** renders edited posts: crop, color matrix and exact output size.
 
 The helper is **read-only towards the device**. It never deletes, renames or modifies anything on
 the phone, and it never overwrites an existing file on the Mac.
@@ -29,6 +30,7 @@ stale `usr/include/swift/module.modulemap` that breaks every Swift build with
 | `iphone-scan` | Lists the media on the connected iPhone, optionally with thumbnails and metadata |
 | `iphone-download` | Copies originals to a folder, by ID |
 | `decode` | Converts an image into an upright sRGB JPEG without metadata |
+| `render` | Renders an edited post (crop, color matrix, exact size) as an sRGB JPEG without metadata |
 | `inspect` | Prints the metadata ImageIO sees in a local image |
 
 ```sh
@@ -41,7 +43,16 @@ rastro-mac-helper iphone-download --ids selection.tsv --dest ~/Pictures/RASTRO/O
 
 # A 2048 px derivative, safe to share
 rastro-mac-helper decode --in IMG_0001.HEIC --out share.jpg --max 2048
+
+# A 1080 x 1350 post: a crop of the upright image (fractions from the top-left corner) and a
+# color matrix (red, green and blue rows: three coefficients and an offset)
+rastro-mac-helper render --in IMG_0001.HEIC --out 01.jpg --size 1080x1350 \
+  --crop 0.2,0,0.6,1 --matrix 1.1,0,0,-0.02,0,1.05,0,-0.02,0,0,0.95,-0.02
 ```
+
+`render` applies the matrix to sRGB-encoded values, the way SVG's `feColorMatrix` does with
+`color-interpolation-filters="sRGB"`, so the app's preview matches the file. The core computes
+the crop and the matrix from an edit recipe; the helper only applies them.
 
 Run `rastro-mac-helper help` for every option.
 
@@ -59,9 +70,9 @@ stderr. The exit code is `0` on success and `1` after an `error` record.
 | `item` | See below |
 | `downloaded` | `id`, `path`, `size`, `skipped` (already present with the same size) |
 | `missing` / `download_error` | `id`, `message` |
-| `decoded` / `inspected` | Output dimensions; `inspect` adds `has_gps`, `exif_keys`, `meta` |
+| `decoded` / `rendered` / `inspected` | Output dimensions; `inspect` adds `has_gps`, `exif_keys`, `meta` |
 | `done` | Counts and `seconds` |
-| `error` | `code` (`no_device`, `session_failed`, `device_removed`, `bad_argument`, `io`, `decode_failed`), `message` |
+| `error` | `code` (`no_device`, `session_failed`, `device_removed`, `bad_argument`, `io`, `decode_failed`, `render_failed`), `message` |
 
 An `item` record:
 

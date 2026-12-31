@@ -4,6 +4,7 @@
 //! Talking to the phone is slow, so it runs on a blocking thread, reports progress through a
 //! channel and leaves the catalog unlocked until the phone has been read.
 
+mod carousels;
 mod view;
 
 use std::path::PathBuf;
@@ -235,7 +236,14 @@ pub fn run() {
             overview,
             trip,
             discover,
-            import_iphone
+            import_iphone,
+            carousels::carousels,
+            carousels::create_carousel,
+            carousels::carousel,
+            carousels::save_carousel,
+            carousels::delete_carousel,
+            carousels::export_carousel,
+            carousels::reveal_export,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

@@ -8,10 +8,11 @@ interface Props {
   id: number;
   picks: Picks;
   onBack: () => void;
+  onMakeCarousel: (name: string, assetIds: number[]) => void;
 }
 
 /** Shows one trip, its photos grouped by city in the order they were visited. */
-export function TripView({ id, picks, onBack }: Props) {
+export function TripView({ id, picks, onBack, onMakeCarousel }: Props) {
   const [detail, setDetail] = useState<TripDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickedOnly, setPickedOnly] = useState(false);
@@ -47,7 +48,13 @@ export function TripView({ id, picks, onBack }: Props) {
     }
     return starts;
   }, [stops]);
-  const pickedHere = detail ? detail.stops.reduce((sum, stop) => sum + stop.assets.filter((a) => picks.has(a.id)).length, 0) : 0;
+  // Picks in capture order, which is the natural order for a carousel.
+  const pickedAssets = useMemo(() => {
+    if (!detail) return [];
+    const picked = detail.stops.flatMap((stop) => stop.assets).filter((asset) => picks.has(asset.id));
+    return picked.sort((a, b) => (a.time ?? "\uffff").localeCompare(b.time ?? "\uffff"));
+  }, [detail, picks]);
+  const pickedHere = pickedAssets.length;
 
   useEffect(() => {
     if (preview !== null) return;
@@ -88,6 +95,15 @@ export function TripView({ id, picks, onBack }: Props) {
           </div>
           <div className="trip-tools">
             <span className="pill">{plural(pickedHere, "pick")}</span>
+            {pickedHere > 0 && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => onMakeCarousel(trip.name, pickedAssets.map((asset) => asset.id))}
+              >
+                Make carousel
+              </button>
+            )}
             <label className="toggle">
               <input type="checkbox" checked={pickedOnly} onChange={(e) => setPickedOnly(e.target.checked)} />
               Picked only

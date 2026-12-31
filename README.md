@@ -110,6 +110,17 @@ Plug in your iPhone, unlock it and click **Import from iPhone**. When the import
 your trips show up, and you can filter them by year, continent or country. Open a trip to see
 its photos city by city. Click the circle on a photo to pick it, or open it and press Space.
 
+When you've picked enough, click **Make carousel**:
+
+- Drag photos in the strip to reorder them.
+- Drag a photo in the frame to reframe its 4:5 crop, and zoom in.
+- Pick a look (Vivid, Warm, Mono…) or fine-tune exposure, contrast, saturation and warmth,
+  then use it on every photo.
+
+**Export** copies just those originals from the phone. It saves numbered 1080 × 1350 JPEGs to
+`~/Pictures/RASTRO/exports/<carousel>/`, with no location or camera data inside. AirDrop them
+to your phone and post.
+
 Prefer the terminal?
 
 ```sh
