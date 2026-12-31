@@ -83,7 +83,7 @@ jobs:
         run: tests/run.sh
 
   rust:
-    name: Rust (${{ matrix.os }})
+    name: Rust
     needs: detect
     if: needs.detect.outputs.rust == 'true'
     strategy:
