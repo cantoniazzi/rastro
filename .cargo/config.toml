@@ -1,0 +1,4 @@
+[env]
+# Build C dependencies (bundled SQLite) for the oldest macOS we support instead of the SDK's
+# version, matching the Swift helper's target. Ignored on other platforms.
+MACOSX_DEPLOYMENT_TARGET = "14.0"

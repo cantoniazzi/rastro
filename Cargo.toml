@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+members = ["crates/rastro-core", "crates/rastro-macos", "crates/rastro-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/cantoniazzi/rastro"
+rust-version = "1.88"
+
+[workspace.dependencies]
+rastro-core = { path = "crates/rastro-core" }
+rastro-macos = { path = "crates/rastro-macos" }
+anyhow = "1.0.105"
+chrono = { version = "0.4.46", default-features = false, features = ["std", "clock", "serde"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+tempfile = "3.27.0"
+thiserror = "2.0.28"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+# Data from files, devices and the network must never panic the app (see AGENTS.md).
+unwrap_used = "warn"
+expect_used = "warn"
