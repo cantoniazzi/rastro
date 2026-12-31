@@ -13,8 +13,10 @@ let context = CGContext(
     bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
 let gradient = CGGradient(
     colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
-    colors: [CGColor(red: 0.9, green: 0.4, blue: 0.1, alpha: 1),
-             CGColor(red: 0.1, green: 0.3, blue: 0.8, alpha: 1)] as CFArray,
+    colors: [
+        CGColor(red: 0.9, green: 0.4, blue: 0.1, alpha: 1),
+        CGColor(red: 0.1, green: 0.3, blue: 0.8, alpha: 1),
+    ] as CFArray,
     locations: [0, 1])!
 context.drawLinearGradient(
     gradient, start: .zero, end: CGPoint(x: width, y: height), options: [])
@@ -29,7 +31,9 @@ let properties: [CFString: Any] = [
         kCGImagePropertyExifDateTimeOriginal: "2025:07:14 18:22:31",
         kCGImagePropertyExifOffsetTimeOriginal: "+02:00",
     ],
-    kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFMake: "Apple", kCGImagePropertyTIFFModel: "Fixture"],
+    kCGImagePropertyTIFFDictionary: [
+        kCGImagePropertyTIFFMake: "Apple", kCGImagePropertyTIFFModel: "Fixture",
+    ],
 ]
 let destination = CGImageDestinationCreateWithURL(
     out as CFURL, UTType.jpeg.identifier as CFString, 1, nil)!

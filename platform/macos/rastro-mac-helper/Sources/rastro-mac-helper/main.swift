@@ -25,7 +25,7 @@ enum Output {
         var object = fields
         object["type"] = type
         guard JSONSerialization.isValidJSONObject(object),
-              let data = try? JSONSerialization.data(
+            let data = try? JSONSerialization.data(
                 withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
         else {
             log("dropping non-serializable \(type) record")
@@ -191,8 +191,9 @@ func summarize(metadata: [AnyHashable: Any]) -> [String: Any] {
         out["orientation"] = orientation
     }
     if let gps = metadata["{GPS}"] as? [String: Any],
-       var latitude = gps["Latitude"] as? Double,
-       var longitude = gps["Longitude"] as? Double {
+        var latitude = gps["Latitude"] as? Double,
+        var longitude = gps["Longitude"] as? Double
+    {
         if (gps["LatitudeRef"] as? String) == "S" { latitude = -latitude }
         if (gps["LongitudeRef"] as? String) == "W" { longitude = -longitude }
         out["lat"] = latitude
@@ -200,7 +201,9 @@ func summarize(metadata: [AnyHashable: Any]) -> [String: Any] {
         if let altitude = gps["Altitude"] as? Double { out["alt"] = altitude }
     }
     if let exif = metadata["{Exif}"] as? [String: Any] {
-        if let original = exif["DateTimeOriginal"] as? String { out["exif_datetime_original"] = original }
+        if let original = exif["DateTimeOriginal"] as? String {
+            out["exif_datetime_original"] = original
+        }
         if let offset = exif["OffsetTimeOriginal"] as? String { out["exif_offset"] = offset }
         if let subsec = exif["SubsecTimeOriginal"] as? String { out["exif_subsec"] = subsec }
         if let lens = exif["LensModel"] as? String { out["lens"] = lens }
@@ -256,12 +259,14 @@ final class DeviceSession: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDele
         guard camera == nil, let candidate = device as? ICCameraDevice else { return }
         camera = candidate
         candidate.delegate = self
-        Output.emit("device", [
-            "name": candidate.name ?? "Unknown device",
-            "product_kind": candidate.productKind ?? NSNull(),
-            "device_id": candidate.persistentIDString ?? NSNull(),
-            "transport": candidate.transportType ?? NSNull(),
-        ])
+        Output.emit(
+            "device",
+            [
+                "name": candidate.name ?? "Unknown device",
+                "product_kind": candidate.productKind ?? NSNull(),
+                "device_id": candidate.persistentIDString ?? NSNull(),
+                "transport": candidate.transportType ?? NSNull(),
+            ])
         Output.emit("status", ["stage": "opening", "message": "Opening a session with the device"])
         candidate.requestOpenSession()
     }
@@ -281,7 +286,8 @@ final class DeviceSession: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDele
             // A locked or not-yet-trusted iPhone refuses the session. Keep asking until the user
             // unlocks it or the deadline passes.
             guard Date() < unlockDeadline else {
-                Output.fail("session_failed", "Couldn't open the device: \(error.localizedDescription)")
+                Output.fail(
+                    "session_failed", "Couldn't open the device: \(error.localizedDescription)")
             }
             reportLocked()
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { device.requestOpenSession() }
@@ -292,11 +298,13 @@ final class DeviceSession: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDele
         Output.emit("status", ["stage": "cataloging", "message": "Reading the photo catalog"])
         progressTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             guard let self, let camera = self.camera, !self.catalogDelivered else { return }
-            Output.emit("progress", [
-                "stage": "cataloging",
-                "percent": camera.contentCatalogPercentCompleted,
-                "items": camera.mediaFiles?.count ?? 0,
-            ])
+            Output.emit(
+                "progress",
+                [
+                    "stage": "cataloging",
+                    "percent": camera.contentCatalogPercentCompleted,
+                    "items": camera.mediaFiles?.count ?? 0,
+                ])
         }
     }
 
@@ -314,7 +322,8 @@ final class DeviceSession: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDele
     func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) { reportLocked() }
 
     func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {
-        Output.emit("status", ["stage": "cataloging", "message": "Device unlocked, reading the catalog"])
+        Output.emit(
+            "status", ["stage": "cataloging", "message": "Device unlocked, reading the catalog"])
     }
 
     func cameraDevice(_ camera: ICCameraDevice, didAdd items: [ICCameraItem]) {}
@@ -336,10 +345,12 @@ final class DeviceSession: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDele
     private func reportLocked() {
         guard Date().timeIntervalSince(lastLockedReport) > 10 else { return }
         lastLockedReport = Date()
-        Output.emit("status", [
-            "stage": "locked",
-            "message": "Unlock your iPhone and tap Trust to allow access to photos and videos.",
-        ])
+        Output.emit(
+            "status",
+            [
+                "stage": "locked",
+                "message": "Unlock your iPhone and tap Trust to allow access to photos and videos.",
+            ])
     }
 }
 
@@ -357,7 +368,8 @@ func scan(_ args: Arguments, session: DeviceSession) {
 
     if let thumbsDir {
         do {
-            try FileManager.default.createDirectory(at: thumbsDir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: thumbsDir, withIntermediateDirectories: true)
         } catch {
             Output.fail("io", "Can't create \(thumbsDir.path): \(error.localizedDescription)")
         }
@@ -385,13 +397,15 @@ func scan(_ args: Arguments, session: DeviceSession) {
             selected = (0..<limit).map { selected[Int(Double($0) * stride)] }
         }
 
-        Output.emit("catalog", [
-            "total": files.count,
-            "selected": selected.count,
-            "undated": undated,
-            "per_month": perMonth,
-            "icloud_photos": camera.iCloudPhotosEnabled,
-        ])
+        Output.emit(
+            "catalog",
+            [
+                "total": files.count,
+                "selected": selected.count,
+                "undated": undated,
+                "per_month": perMonth,
+                "icloud_photos": camera.iCloudPhotosEnabled,
+            ])
 
         guard thumbsDir != nil || wantMetadata else {
             selected.forEach { Output.emit("item", $0.record) }
@@ -401,55 +415,63 @@ func scan(_ args: Arguments, session: DeviceSession) {
 
         var completed = 0
         let started = Date()
-        runPool(selected, concurrency: concurrency, work: { file, finish in
-            // Metadata, then the thumbnail. Note that `file.orientation` reads 1 until metadata
-            // has loaded, so it is never used to rotate anything.
-            var record = file.record
-            func emit() {
-                Output.emit("item", record)
-                DispatchQueue.main.async { completed += 1 }
-                finish()
-            }
-            func fetchThumbnail() {
-                guard let thumbsDir else { return emit() }
-                let options: [ICCameraItemThumbnailOption: Any] = [
-                    .imageSourceThumbnailMaxPixelSize: thumbSize
-                ]
-                file.requestThumbnailData(options: options) { data, error in
-                    if let data, error == nil {
-                        let url = thumbsDir.appendingPathComponent("\(shortHash(file.stableID)).jpg")
-                        do {
-                            try writeThumbnail(data, to: url, expectPortrait: file.height > file.width)
-                            record["thumb"] = url.path
-                        } catch {
-                            record["thumb_error"] = error.localizedDescription
+        runPool(
+            selected, concurrency: concurrency,
+            work: { file, finish in
+                // Metadata, then the thumbnail. Note that `file.orientation` reads 1 until metadata
+                // has loaded, so it is never used to rotate anything.
+                var record = file.record
+                func emit() {
+                    Output.emit("item", record)
+                    DispatchQueue.main.async { completed += 1 }
+                    finish()
+                }
+                func fetchThumbnail() {
+                    guard let thumbsDir else { return emit() }
+                    let options: [ICCameraItemThumbnailOption: Any] = [
+                        .imageSourceThumbnailMaxPixelSize: thumbSize
+                    ]
+                    file.requestThumbnailData(options: options) { data, error in
+                        if let data, error == nil {
+                            let url = thumbsDir.appendingPathComponent(
+                                "\(shortHash(file.stableID)).jpg")
+                            do {
+                                try writeThumbnail(
+                                    data, to: url, expectPortrait: file.height > file.width)
+                                record["thumb"] = url.path
+                            } catch {
+                                record["thumb_error"] = error.localizedDescription
+                            }
+                        } else {
+                            record["thumb_error"] = error?.localizedDescription ?? "no data"
                         }
-                    } else {
-                        record["thumb_error"] = error?.localizedDescription ?? "no data"
+                        emit()
                     }
-                    emit()
                 }
-            }
 
-            guard wantMetadata else { return fetchThumbnail() }
-            file.requestMetadataDictionary(options: nil) { metadata, error in
-                if let metadata, error == nil {
-                    record["meta"] = summarize(metadata: metadata)
-                } else {
-                    record["meta_error"] = error?.localizedDescription ?? "no metadata"
+                guard wantMetadata else { return fetchThumbnail() }
+                file.requestMetadataDictionary(options: nil) { metadata, error in
+                    if let metadata, error == nil {
+                        record["meta"] = summarize(metadata: metadata)
+                    } else {
+                        record["meta_error"] = error?.localizedDescription ?? "no metadata"
+                    }
+                    fetchThumbnail()
                 }
-                fetchThumbnail()
-            }
-        }, completion: {
-            Output.emit("done", [
-                "items": selected.count,
-                "seconds": Date().timeIntervalSince(started),
-            ])
-            exit(0)
-        })
+            },
+            completion: {
+                Output.emit(
+                    "done",
+                    [
+                        "items": selected.count,
+                        "seconds": Date().timeIntervalSince(started),
+                    ])
+                exit(0)
+            })
 
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
-            Output.emit("progress", ["stage": "scanning", "done": completed, "total": selected.count])
+            Output.emit(
+                "progress", ["stage": "scanning", "done": completed, "total": selected.count])
         }
     }
 }
@@ -478,7 +500,8 @@ func download(_ args: Arguments, session: DeviceSession) {
 
     session.start(timeout: args.int("timeout", default: 30).toInterval) { camera in
         let files = (camera.mediaFiles ?? []).compactMap { $0 as? ICCameraFile }
-        let byID = Dictionary(files.map { ($0.stableID, $0) }, uniquingKeysWith: { first, _ in first })
+        let byID = Dictionary(
+            files.map { ($0.stableID, $0) }, uniquingKeysWith: { first, _ in first })
         var jobs: [(id: String, file: ICCameraFile, saveAs: String)] = []
         for request in requests {
             guard let file = byID[request.id] else {
@@ -488,44 +511,56 @@ func download(_ args: Arguments, session: DeviceSession) {
             let saveAs = request.saveAs ?? file.name ?? "\(shortHash(request.id))"
             jobs.append((request.id, file, saveAs))
         }
-        Output.emit("status", ["stage": "downloading", "message": "Downloading \(jobs.count) originals"])
+        Output.emit(
+            "status", ["stage": "downloading", "message": "Downloading \(jobs.count) originals"])
 
         var downloaded = 0
         var bytes: Int64 = 0
         let started = Date()
-        runPool(jobs, concurrency: concurrency, work: { job, finish in
-            let target = dest.appendingPathComponent(job.saveAs)
-            if let size = (try? FileManager.default.attributesOfItem(atPath: target.path))?[.size] as? Int64,
-               size == job.file.fileSize {
-                Output.emit("downloaded", ["id": job.id, "path": target.path, "size": size, "skipped": true])
-                return finish()
-            }
-            let options: [ICDownloadOption: Any] = [
-                .downloadsDirectoryURL: dest,
-                .saveAsFilename: job.saveAs,
-                .overwrite: false,
-            ]
-            job.file.requestDownload(options: options) { filename, error in
-                if let error {
-                    Output.emit("download_error", ["id": job.id, "message": error.localizedDescription])
-                } else {
-                    let path = dest.appendingPathComponent(filename ?? job.saveAs).path
-                    Output.emit("downloaded", ["id": job.id, "path": path, "size": job.file.fileSize])
-                    DispatchQueue.main.async {
-                        downloaded += 1
-                        bytes += job.file.fileSize
-                    }
+        runPool(
+            jobs, concurrency: concurrency,
+            work: { job, finish in
+                let target = dest.appendingPathComponent(job.saveAs)
+                if let size = (try? FileManager.default.attributesOfItem(atPath: target.path))?[
+                    .size] as? Int64,
+                    size == job.file.fileSize
+                {
+                    Output.emit(
+                        "downloaded",
+                        ["id": job.id, "path": target.path, "size": size, "skipped": true])
+                    return finish()
                 }
-                finish()
-            }
-        }, completion: {
-            Output.emit("done", [
-                "downloaded": downloaded,
-                "bytes": bytes,
-                "seconds": Date().timeIntervalSince(started),
-            ])
-            exit(0)
-        })
+                let options: [ICDownloadOption: Any] = [
+                    .downloadsDirectoryURL: dest,
+                    .saveAsFilename: job.saveAs,
+                    .overwrite: false,
+                ]
+                job.file.requestDownload(options: options) { filename, error in
+                    if let error {
+                        Output.emit(
+                            "download_error", ["id": job.id, "message": error.localizedDescription])
+                    } else {
+                        let path = dest.appendingPathComponent(filename ?? job.saveAs).path
+                        Output.emit(
+                            "downloaded", ["id": job.id, "path": path, "size": job.file.fileSize])
+                        DispatchQueue.main.async {
+                            downloaded += 1
+                            bytes += job.file.fileSize
+                        }
+                    }
+                    finish()
+                }
+            },
+            completion: {
+                Output.emit(
+                    "done",
+                    [
+                        "downloaded": downloaded,
+                        "bytes": bytes,
+                        "seconds": Date().timeIntervalSince(started),
+                    ])
+                exit(0)
+            })
     }
 }
 
@@ -551,7 +586,7 @@ func decode(_ args: Arguments) -> Never {
         kCGImageSourceShouldCacheImmediately: true,
     ]
     guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-          let srgb = convertToSRGB(image)
+        let srgb = convertToSRGB(image)
     else {
         Output.fail("decode_failed", "ImageIO can't decode \(input)")
     }
@@ -567,20 +602,24 @@ func decode(_ args: Arguments) -> Never {
 /// Prints the metadata ImageIO sees in a local image file. Used by tests to prove that
 /// derivatives carry no location or capture metadata.
 func inspect(_ args: Arguments) -> Never {
-    guard let input = args.string("in") else { Output.fail("bad_argument", "inspect needs --in FILE") }
+    guard let input = args.string("in") else {
+        Output.fail("bad_argument", "inspect needs --in FILE")
+    }
     guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: input) as CFURL, nil),
-          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [AnyHashable: Any]
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [AnyHashable: Any]
     else {
         Output.fail("decode_failed", "ImageIO can't open \(input)")
     }
     let exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any] ?? [:]
-    Output.emit("inspected", [
-        "width": properties[kCGImagePropertyPixelWidth as String] as? Int ?? 0,
-        "height": properties[kCGImagePropertyPixelHeight as String] as? Int ?? 0,
-        "has_gps": properties[kCGImagePropertyGPSDictionary as String] != nil,
-        "exif_keys": exif.keys.sorted(),
-        "meta": summarize(metadata: properties),
-    ])
+    Output.emit(
+        "inspected",
+        [
+            "width": properties[kCGImagePropertyPixelWidth as String] as? Int ?? 0,
+            "height": properties[kCGImagePropertyPixelHeight as String] as? Int ?? 0,
+            "has_gps": properties[kCGImagePropertyGPSDictionary as String] != nil,
+            "exif_keys": exif.keys.sorted(),
+            "meta": summarize(metadata: properties),
+        ])
     exit(0)
 }
 
@@ -598,7 +637,7 @@ enum ImagingError: LocalizedError {
 
 func convertToSRGB(_ image: CGImage) -> CGImage? {
     guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-          let context = CGContext(
+        let context = CGContext(
             data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
             bytesPerRow: 0, space: space,
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
@@ -609,8 +648,9 @@ func convertToSRGB(_ image: CGImage) -> CGImage? {
 }
 
 func encodeJPEG(_ image: CGImage, to url: URL, quality: Double) throws {
-    guard let destination = CGImageDestinationCreateWithURL(
-        url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+    guard
+        let destination = CGImageDestinationCreateWithURL(
+            url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
     else { throw ImagingError.unwritable(url.path) }
     let options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: quality]
     CGImageDestinationAddImage(destination, image, options as CFDictionary)
@@ -624,12 +664,14 @@ func encodeJPEG(_ image: CGImage, to url: URL, quality: Double) throws {
 /// aspect-ratio check against the original's (upright) dimensions as a safety net.
 func writeThumbnail(_ data: Data, to url: URL, expectPortrait: Bool) throws {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-          let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
     else { throw ImagingError.unreadable }
     let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
     let embedded = properties?[kCGImagePropertyOrientation] as? Int
     var effective = embedded ?? 1
-    if effective == 1 && image.width != image.height && (image.height > image.width) != expectPortrait {
+    if effective == 1 && image.width != image.height
+        && (image.height > image.width) != expectPortrait
+    {
         effective = 6  // Portrait shot stored sideways: the most common iPhone case.
     }
     let upright = rotate(image, orientation: effective) ?? image
@@ -644,7 +686,7 @@ func rotate(_ image: CGImage, orientation raw: Int) -> CGImage? {
     let swaps = raw >= 5
     let size = swaps ? CGSize(width: h, height: w) : CGSize(width: w, height: h)
     guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-          let context = CGContext(
+        let context = CGContext(
             data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
             bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
     else { return nil }
@@ -672,22 +714,22 @@ extension Int {
 // MARK: - Entry point
 
 let usage = """
-usage: rastro-mac-helper <command> [options]
+    usage: rastro-mac-helper <command> [options]
 
-commands:
-  iphone-scan       List media on a connected iPhone.
-                    --from YYYY-MM-DD --to YYYY-MM-DD  capture-date range (to is exclusive)
-                    --thumbs DIR [--thumb-size 512]    also write JPEG thumbnails
-                    --metadata                         also read GPS/EXIF metadata
-                    --limit N                          sample N items across the range
-                    --concurrency 6 --timeout 30
-  iphone-download   Copy originals off the iPhone. Never deletes anything on the device.
-                    --ids FILE (lines: <id>[\\t<file name>]) --dest DIR [--concurrency 3]
-  decode            Decode an image into an upright sRGB JPEG without metadata.
-                    --in FILE --out FILE [--max PIXELS] [--quality 92]
-  inspect           Print the metadata ImageIO sees in a local image.
-                    --in FILE
-"""
+    commands:
+      iphone-scan       List media on a connected iPhone.
+                        --from YYYY-MM-DD --to YYYY-MM-DD  capture-date range (to is exclusive)
+                        --thumbs DIR [--thumb-size 512]    also write JPEG thumbnails
+                        --metadata                         also read GPS/EXIF metadata
+                        --limit N                          sample N items across the range
+                        --concurrency 6 --timeout 30
+      iphone-download   Copy originals off the iPhone. Never deletes anything on the device.
+                        --ids FILE (lines: <id>[\\t<file name>]) --dest DIR [--concurrency 3]
+      decode            Decode an image into an upright sRGB JPEG without metadata.
+                        --in FILE --out FILE [--max PIXELS] [--quality 92]
+      inspect           Print the metadata ImageIO sees in a local image.
+                        --in FILE
+    """
 
 let arguments = Arguments(CommandLine.arguments)
 let session = DeviceSession()
